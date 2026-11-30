@@ -1,0 +1,34 @@
+{
+  "name": "@geastack/example-react-macos-counter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "dependencies": {
+    "@geastack/apple": "^0.2.32",
+    "@geastack/core": "^0.1.70",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@geastack/vite-plugin-apple-native": "^0.1.4",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0"
+  },
+  "gea": {
+    "id": "react-macos-counter",
+    "name": "React Counter",
+    "entry": "index.ts",
+    "runtime": "gea",
+    "targets": {
+      "macos": {
+        "build": {
+          "compiler": {
+            "moduleGraph": "compile"
+          }
+        },
+        "tsconfig": "tsconfig.json"
+      }
+    }
+  }
+}

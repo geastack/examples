@@ -20,14 +20,13 @@ The compiler fingerprint is checked at the build's generation checkpoint;
 subsequent native compilation uses those emitted C++ files. To repeat capture
 of an already built executable, run the same command with `--capture-only`.
 To build without launching, use `--build-only` with that runner, or build the
-app the ordinary way with the experimental plugin. For one translation unit per
-module, set `gea.targets.macos.build.compiler.translationUnits` to `"per-file"`
-in package.json:
+app the ordinary way: its `geatsc-plugin.mjs` loads the experimental plugin. For
+one translation unit per module, set
+`gea.targets.macos.build.compiler.translationUnits` to `"per-file"` in
+package.json:
 
 ```sh
-GEA_MACOS_JOBS=2 \
-GEATSC2_WEBGL_PLUGIN="$(node -p "require('path').join(require('path').dirname(require.resolve('@geastack/native-webgl-angle/package.json')), 'geatsc-plugin-batched-probe.mjs')")" \
-npx gea build --target macos
+GEA_MACOS_JOBS=2 npx gea build --target macos
 ```
 
 Set `GEA_WEBGL_DUMP_FRAME` to a prefix in the app's existing build directory when
