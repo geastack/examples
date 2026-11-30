@@ -1,4 +1,5 @@
 import { Component } from '@geastack/core'
+import './App.css'
 
 // CSS animation showcase. Each animated element carries declarative `data-anim-*`
 // attributes; the firmware's gea::css DeclarativeAnimations scanner reads them
@@ -31,7 +32,7 @@ import { Component } from '@geastack/core'
 export class App extends Component {
   template() {
     return (
-      <div style={{ width: '100vw', height: '100vh', backgroundColor: '#0B0F19', position: 'absolute' }}>
+      <div style={{ width: '100vw', height: '100vh', fontFamily: 'Inter', backgroundColor: '#0B0F19', position: 'absolute' }}>
         <span style={{ position: 'absolute', top: '12px', left: '16px', fontSize: '24px', color: '#F9FAFB' }}>
           CSS Animations
         </span>

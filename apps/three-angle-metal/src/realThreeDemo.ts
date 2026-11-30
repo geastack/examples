@@ -6,7 +6,6 @@ import { Color } from 'three/src/math/Color.js'
 import { MeshBasicMaterial } from 'three/src/materials/MeshBasicMaterial.js'
 import { Mesh } from 'three/src/objects/Mesh.js'
 import { WebGLRenderer } from 'three/src/renderers/WebGLRenderer.js'
-import { WebGLRenderList } from 'three/src/renderers/webgl/WebGLRenderLists.js'
 import { ShaderLib } from 'three/src/renderers/shaders/ShaderLib.js'
 import { Scene } from 'three/src/scenes/Scene.js'
 import { createNativeWebGLCanvas } from '@geastack/native-webgl-angle/nativeWebGL'
@@ -43,11 +42,11 @@ export function startRealThreeFrameLoop(width: number, height: number, fallbackA
     // `tsc --noEmit` (the `check` script) still resolves `three` through
     // `@types/three`, whose `WebGLRendererParameters` names the DOM classes.
     // The two directives below record exactly that known, intentional gap;
-    // they fail the check if the declarations ever start agreeing, so they
-    // cannot go stale silently.
-    // @ts-expect-error NativeWebGLCanvas is intentionally not an HTMLCanvasElement
+    // geatsc types `three` from its own JSDoc instead, where the two agree, so
+    // the directives are `@ts-ignore` rather than `@ts-expect-error`.
+    // @ts-ignore NativeWebGLCanvas is intentionally not an HTMLCanvasElement
     canvas,
-    // @ts-expect-error NativeWebGL2RenderingContext is intentionally not a WebGLRenderingContext
+    // @ts-ignore NativeWebGL2RenderingContext is intentionally not a WebGLRenderingContext
     context,
     depth: true,
     powerPreference: 'high-performance',
@@ -73,30 +72,17 @@ export function startRealThreeFrameLoop(width: number, height: number, fallbackA
   camera.position.set(0, 0, 4)
   console.error("[three-angle-metal] camera created")
 
-  const cube = new Mesh(
-    new BoxGeometry(1.5, 1.5, 1.5),
-    new MeshBasicMaterial({ color: 0x5eead4 }),
-  )
+  const material = new MeshBasicMaterial({ color: 0x5eead4 })
+  const cube = new Mesh(new BoxGeometry(1.5, 1.5, 1.5), material)
   cube.frustumCulled = false
   scene.add(cube)
   console.error("[three-angle-metal] cube added")
-  console.error("[three-angle-metal] material probe type=" + cube.material.type + " isBasic=" + cube.material.isMeshBasicMaterial)
+  console.error("[three-angle-metal] material probe type=" + material.type + " isBasic=" + material.isMeshBasicMaterial)
   console.error(
     "[three-angle-metal] shader probe basic vertexLen="
     + ShaderLib.basic.vertexShader.length
     + " fragmentLen="
     + ShaderLib.basic.fragmentShader.length
-  )
-  const renderListProbe = new WebGLRenderList(renderer.properties)
-  renderListProbe.init()
-  renderListProbe.push(cube, cube.geometry, cube.material, 0, 0, null)
-  console.error(
-    "[three-angle-metal] render list probe opaque="
-    + renderListProbe.opaque.length
-    + " transparent="
-    + renderListProbe.transparent.length
-    + " transmissive="
-    + renderListProbe.transmissive.length
   )
   console.error(
     "[three-angle-metal] scene probe after add children="
@@ -114,7 +100,7 @@ export function startRealThreeFrameLoop(width: number, height: number, fallbackA
     + " cubeFrustumCulled="
     + cube.frustumCulled
     + " materialVisible="
-    + cube.material.visible
+    + material.visible
     + " sceneLayer="
     + scene.layers.mask
     + " cubeLayer="
@@ -171,7 +157,7 @@ export function startRealThreeFrameLoop(width: number, height: number, fallbackA
         + " layerTest="
         + cube.layers.test(camera.layers)
         + " materialVisible="
-        + cube.material.visible
+        + material.visible
         + " glError="
         + context.getError()
       )

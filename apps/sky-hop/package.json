@@ -11,12 +11,12 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@geajs/core": "^1.4.2",
-    "@geastack/core": "^0.1.58"
+    "@geajs/core": "^1.5.1",
+    "@geastack/core": "^0.1.70"
   },
   "devDependencies": {
-    "@geajs/vite-plugin": "^1.4.2",
-    "@geastack/cli": "^0.1.122",
+    "@geajs/vite-plugin": "^1.5.0",
+    "@geastack/cli": "^0.1.129",
     "typescript": "^5.9.3",
     "vite": "latest",
     "vitest": "latest"

@@ -8,8 +8,8 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@geajs/core": "^1.4.2",
-    "@geastack/core": "^0.1.58"
+    "@geajs/core": "^1.5.1",
+    "@geastack/core": "^0.1.70"
   },
   "devDependencies": {
     "typescript": "6.0.2",

@@ -7,15 +7,15 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@geastack/native-webgl-angle": "^0.1.26",
+    "@geastack/native-webgl-angle": "^0.1.27",
     "three": "^0.185.0"
   },
   "devDependencies": {
-    "@geastack/apple": "^0.2.28",
-    "@geastack/cli": "^0.1.122",
-    "@geastack/compiler": "^1.0.63",
-    "@geastack/core": "^0.1.58",
-    "@geastack/host": "^0.1.24",
+    "@geastack/apple": "^0.2.32",
+    "@geastack/cli": "^0.1.129",
+    "@geastack/compiler": "^1.0.71",
+    "@geastack/core": "^0.1.70",
+    "@geastack/host": "^0.1.28",
     "@types/three": "^0.185.0",
     "typescript": "^5.9.3"
   },
