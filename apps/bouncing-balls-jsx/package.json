@@ -12,7 +12,7 @@
     "@babel/traverse": "latest",
     "@babel/types": "latest",
     "@geajs/vite-plugin": "^1.5.0",
-    "@geastack/apple": "^0.2.32",
+    "@geastack/apple": "^0.2.34",
     "opentype.js": "latest",
     "typescript": "^5.9.3",
     "vite": "latest"

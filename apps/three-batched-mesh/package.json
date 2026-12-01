@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@geastack/apple": "^0.2.32",
+    "@geastack/apple": "^0.2.34",
     "@geastack/native-webgl-angle": "^0.1.27",
     "three": "^0.185.0"
   },
