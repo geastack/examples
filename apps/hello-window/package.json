@@ -7,7 +7,7 @@
     "@geastack/core": "^0.1.70"
   },
   "devDependencies": {
-    "@geastack/apple": "^0.2.32"
+    "@geastack/apple": "^0.2.34"
   },
   "gea": {
     "id": "hello-window",

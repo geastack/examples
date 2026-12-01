@@ -5,7 +5,7 @@
   "type": "module",
   "license": "MIT",
   "dependencies": {
-    "@geastack/apple": "^0.2.32",
+    "@geastack/apple": "^0.2.34",
     "@geastack/core": "^0.1.70",
     "react": "19.3.1",
     "react-dom": "19.3.1"
