@@ -6,7 +6,7 @@
   "license": "MIT",
   "dependencies": {
     "@geastack/core": "^0.1.70",
-    "@geastack/apple": "^0.2.34"
+    "@geastack/apple": "^0.2.35"
   },
   "gea": {
     "id": "macos-native-showcase",

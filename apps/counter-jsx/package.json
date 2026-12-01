@@ -28,7 +28,8 @@
       "esp32": true,
       "geaos": true,
       "pebble": true,
-      "raspberry-pi-os": true
+      "raspberry-pi-os": true,
+      "watchos": true
     },
     "icons": {
       "32": "icons/icon-32.png",
