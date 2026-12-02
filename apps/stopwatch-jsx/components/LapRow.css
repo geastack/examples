@@ -5,6 +5,7 @@
   justify-content: space-between;
   align-items: center;
   border-width: 1px;
+  border-style: solid;
   border-color: #1c1c1e;
   padding: 0 0 0 0;
 }

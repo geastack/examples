@@ -1,0 +1,97 @@
+.step {
+  display: flex;
+  gap: 14px;
+  padding: 12px 0 2px;
+}
+
+.step-badge {
+  align-items: center;
+  background: var(--surface-2);
+  border-radius: 999px;
+  display: flex;
+  flex: 0 0 auto;
+  height: 30px;
+  justify-content: center;
+  width: 30px;
+}
+
+.step-done .step-badge {
+  background: var(--good);
+}
+
+.step-number {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.step-done .step-number {
+  color: var(--good-ink);
+}
+
+.step-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.step-title {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  padding-top: 4px;
+}
+
+.step-done .step-title {
+  color: var(--muted);
+}
+
+.step-copy {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.step-done .step-copy {
+  display: none;
+}
+
+.step-hint {
+  background: rgba(251, 191, 36, 0.1);
+  border-radius: 12px;
+  color: #f5d48a;
+  font-size: 13px;
+  line-height: 18px;
+  padding: 10px 12px;
+}
+
+.step-hint.is-hidden {
+  display: none;
+}
+
+.step-button {
+  align-items: center;
+  align-self: flex-start;
+  background: var(--good);
+  border-radius: 999px;
+  display: flex;
+  height: 40px;
+  justify-content: center;
+  margin-top: 6px;
+  padding: 0 20px;
+}
+
+.step-button.is-hidden {
+  display: none;
+}
+
+.step-button-label {
+  color: var(--good-ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+}

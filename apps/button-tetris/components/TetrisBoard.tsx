@@ -11,6 +11,7 @@ export function TetrisBoard() {
           top: BOARD_Y - PLAYFIELD_BORDER_WIDTH,
           width: BOARD_WIDTH + PLAYFIELD_BORDER_WIDTH * 2,
           height: BOARD_HEIGHT + PLAYFIELD_BORDER_WIDTH * 2,
+          borderStyle: 'solid',
           borderWidth: PLAYFIELD_BORDER_WIDTH
         }}
       />

@@ -44,6 +44,7 @@
   width: 740px;
   height: 558px;
   border-width: 3px;
+  border-style: solid;
   border-color: #2a3346;
   background-color: #05070b;
   padding: 6px;
@@ -124,6 +125,7 @@
   font-family: 'Oswald';
   font-size: 22px;
   border-width: 2px;
+  border-style: solid;
   border-color: #2a3346;
 }
 
@@ -141,6 +143,7 @@
   font-family: 'Oswald';
   font-size: 24px;
   border-width: 4px;
+  border-style: solid;
   border-color: #cdd9f5;
 }
 
@@ -158,6 +161,7 @@
   font-family: 'Oswald';
   font-size: 24px;
   border-width: 4px;
+  border-style: solid;
   border-color: #ff8fa3;
 }
 
@@ -189,6 +193,7 @@
     width: 320px;
     height: 240px;
     border-width: 2px;
+    border-style: solid;
     padding: 0;
   }
 
@@ -233,6 +238,7 @@
     border-radius: 23px;
     font-size: 13px;
     border-width: 3px;
+    border-style: solid;
   }
 
   .rec {
@@ -242,6 +248,7 @@
     border-radius: 23px;
     font-size: 13px;
     border-width: 3px;
+    border-style: solid;
   }
 }
 
@@ -272,6 +279,7 @@
     width: 320px;
     height: 425px;
     border-width: 2px;
+    border-style: solid;
     padding: 0;
   }
 
@@ -316,6 +324,7 @@
     border-radius: 23px;
     font-size: 13px;
     border-width: 3px;
+    border-style: solid;
   }
 
   .rec {
@@ -325,5 +334,6 @@
     border-radius: 23px;
     font-size: 13px;
     border-width: 3px;
+    border-style: solid;
   }
 }

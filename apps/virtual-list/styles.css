@@ -22,6 +22,7 @@
   height: 96px;
   background-color: #0a111b;
   border-bottom-width: 2px;
+  border-bottom-style: solid;
   border-color: #f59e0b;
   padding-top: 8px;
   padding-right: 12px;
@@ -100,6 +101,7 @@
    * rendered height and the store windows its slots from it, so the JS row
    * height and the CSS are one source of truth and the content never clips. */
   border-bottom-width: 2px;
+  border-bottom-style: solid;
   border-color: #1f2937;
   padding-top: 12px;
   padding-right: 16px;

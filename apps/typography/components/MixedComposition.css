@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   border-width: 1px;
+  border-style: solid;
   border-color: #374151;
   border-radius: 12px;
   padding: 14px;

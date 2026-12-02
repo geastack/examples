@@ -14,6 +14,7 @@ export function Coins() {
             height: COIN_SIZE,
             backgroundColor: COLOR_COIN,
             borderRadius: COIN_RADIUS,
+            borderStyle: 'solid',
             borderWidth: 1,
             borderColor: COLOR_COIN_RIM,
             display: coin.collected === 1 ? 'none' : 'block'

@@ -5,6 +5,7 @@
   border-radius: 6px;
   background-color: #111827;
   border-width: 0.5px;
+  border-style: solid;
   border-color: #334155;
   flex-direction: row;
   align-items: center;

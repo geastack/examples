@@ -1,0 +1,68 @@
+.app-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.app-row {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 0;
+  width: 100%;
+}
+
+.app-icon {
+  align-items: center;
+  background: rgba(110, 231, 183, 0.14);
+  border-radius: 12px;
+  display: flex;
+  flex: 0 0 auto;
+  height: 40px;
+  justify-content: center;
+  width: 40px;
+}
+
+.app-icon-muted {
+  background: var(--surface-2);
+}
+
+.app-initial {
+  color: var(--good);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.app-icon-muted .app-initial {
+  color: var(--faint);
+}
+
+.app-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.app-name {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-id {
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

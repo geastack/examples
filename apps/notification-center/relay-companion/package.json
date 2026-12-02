@@ -1,0 +1,49 @@
+{
+  "type": "module",
+  "scripts": {
+    "build": "gea build --target android",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@geajs/core": "^1.5.1",
+    "@geastack/core": "^0.1.70"
+  },
+  "devDependencies": {
+    "@babel/parser": "latest",
+    "@babel/traverse": "latest",
+    "@babel/types": "latest",
+    "@geajs/vite-plugin": "^1.5.0",
+    "typescript": "^5.9.3",
+    "vite": "latest"
+  },
+  "gea": {
+    "id": "relay-companion",
+    "name": "Relay",
+    "entry": "index.tsx",
+    "runtime": "gea",
+    "targets": {
+      "web": true,
+      "android": {
+        "notificationRelay": true,
+        "devicePixelRatio": 0
+      }
+    },
+    "icons": {
+      "32": "icons/icon-32.png",
+      "64": "icons/icon-64.png",
+      "128": "icons/icon-128.png",
+      "256": "icons/icon-256.png",
+      "512": "icons/icon-512.png"
+    },
+    "launcher": {
+      "description": "phone notifications on Relay",
+      "order": 40,
+      "accent": "#6ee7b7",
+      "hidden": false
+    }
+  },
+  "name": "@geastack/example-relay-companion",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0"
+}

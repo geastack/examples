@@ -40,6 +40,7 @@
   border-radius: clamp(8px, 3vh, 36px);
   background-color: #0f172a;
   border-width: 2px;
+  border-style: solid;
   border-color: #1e293b;
   align-items: center;
   justify-content: center;

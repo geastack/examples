@@ -5,6 +5,7 @@
   height: 26px;
   border-radius: 6px;
   border-width: 1px;
+  border-style: solid;
   align-items: center;
   justify-content: center;
 }

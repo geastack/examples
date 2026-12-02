@@ -1,0 +1,50 @@
+@font-face {
+  font-family: 'Ioskeley Mono';
+  src: url('../../../assets/fonts/IoskeleyMonoNL-SemiCondensed.ttf');
+}
+
+@font-face {
+  font-family: 'Oswald';
+  src: url('../../../assets/fonts/Oswald-Regular.ttf');
+}
+
+.kerned {
+  font-family: 'Oswald';
+  font-size: 28px;
+}
+
+.specimen {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  background-color: #0b0f17;
+  color: #f1f5f9;
+  padding: 10px;
+  gap: 4px;
+  overflow: scroll;
+}
+
+.label {
+  font-family: 'Ioskeley Mono';
+  font-size: 11px;
+  color: #34d399;
+  margin-top: 6px;
+}
+
+.default-16 {
+  font-size: 16px;
+  color: #f1f5f9;
+}
+
+.io {
+  font-family: 'Ioskeley Mono';
+  color: #f1f5f9;
+}
+
+.io-12 { font-size: 12px; }
+.io-14 { font-size: 14px; }
+.io-16 { font-size: 16px; }
+.io-20 { font-size: 20px; }
+.io-24 { font-size: 24px; }
+.io-32 { font-size: 32px; }
