@@ -27,6 +27,7 @@
   border-radius: clamp(14px, 4vh, 42px);
   background-color: #0f172a;
   border-width: 2px;
+  border-style: solid;
   border-color: #1e293b;
   align-items: center;
   justify-content: center;
@@ -50,6 +51,7 @@
   height: clamp(42px, 12vh, 154px);
   border-radius: clamp(12px, 3vh, 36px);
   border-width: 2px;
+  border-style: solid;
   justify-content: center;
   align-items: center;
 }
@@ -82,6 +84,7 @@
   border-radius: clamp(10px, 2.4vh, 28px);
   background-color: #111827;
   border-width: 2px;
+  border-style: solid;
   border-color: #475569;
   justify-content: center;
   align-items: center;

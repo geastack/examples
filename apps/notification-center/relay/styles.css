@@ -1,0 +1,602 @@
+@font-face {
+  font-family: 'Inter';
+  src: url('./assets/fonts/Inter-Regular.ttf');
+}
+
+/* 410x502 AMOLED: true black everywhere (pixels off), large type, and a
+   generous inset because the panel's corners are rounded. */
+
+.relay {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  background-color: #000000;
+  color: #ffffff;
+  font-family: 'Inter';
+  overflow: hidden;
+  outline: none;
+}
+
+.screen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: #000000;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 15px 16px 15px 16px;
+}
+
+/* ---- shared --------------------------------------------------------------- */
+
+.avatar {
+  width: 29px;
+  height: 29px;
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.avatar-letter {
+  font-family: 'Inter';
+  font-size: 15px;
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  line-height: 17px;
+  color: #ffffff;
+}
+
+.avatar-letter-small {
+  font-family: 'Inter';
+  font-size: 12px;
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  line-height: 14px;
+  color: #ffffff;
+}
+
+.avatar-small {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.avatar-large {
+  width: 35px;
+  height: 35px;
+  border-radius: 17px;
+}
+
+.avatar-letter-large {
+  font-family: 'Inter';
+  font-size: 17px;
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  line-height: 20px;
+  color: #ffffff;
+}
+
+.btn {
+  flex: 1;
+  height: 43px;
+  border-radius: 21px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-width: 0;
+}
+
+.btn-primary {
+  background-color: #2563eb;
+}
+
+.btn-secondary {
+  background-color: #1f1f23;
+}
+
+.btn-text {
+  font-family: 'Inter';
+  font-size: 15px;
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  line-height: 17px;
+  color: #ffffff;
+}
+
+.clock {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-family: 'Inter';
+  font-size: 27px;
+  line-height: 31px;
+  color: #ffffff;
+}
+
+.clock-small {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-size: 17px;
+  line-height: 20px;
+  color: #a1a1aa;
+}
+
+.head-link {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-size: 13px;
+  line-height: 16px;
+  color: #60a5fa;
+}
+
+.toast {
+  position: absolute;
+  pointer-events: none;
+  left: 40px;
+  top: 14px;
+  width: 193px;
+  height: 35px;
+  border-radius: 17px;
+  background-color: #27272a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toast-text {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-size: 13px;
+  line-height: 16px;
+  color: #ffffff;
+}
+
+/* ---- notification card ---------------------------------------------------- */
+
+.card-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 37px;
+  gap: 9px;
+}
+
+.card-app {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  flex: 1;
+  font-size: 15px;
+  line-height: 17px;
+  color: #d4d4d8;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.card-age {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-size: 13px;
+  line-height: 16px;
+  color: #71717a;
+}
+
+.card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-top: 13px;
+  gap: 7px;
+  overflow: hidden;
+}
+
+.card-title {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-family: 'Inter';
+  font-size: 23px;
+  line-height: 27px;
+  color: #ffffff;
+}
+
+.card-subtitle {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-size: 15px;
+  line-height: 19px;
+  color: #a1a1aa;
+}
+
+.card-message {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-size: 17px;
+  line-height: 23px;
+  color: #e4e4e7;
+}
+
+.card-position {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  height: 20px;
+  font-size: 13px;
+  line-height: 20px;
+  color: #71717a;
+  text-align: center;
+}
+
+.card-position.is-removed {
+  color: #f59e0b;
+}
+
+.card-actions {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  height: 43px;
+}
+
+/* ---- history -------------------------------------------------------------- */
+
+.history-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 37px;
+  margin-bottom: 5px;
+}
+
+.history-head-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.head-unread {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-size: 13px;
+  line-height: 16px;
+  color: #d4d4d8;
+}
+
+.history-list {
+  flex: 1;
+  position: relative;
+  /* Full panel width: the CO5300 sends whole 410 px rows straight from the
+     frame buffer, so a scroller as wide as the panel blits ~3x cheaper than one
+     inset by the screen padding. The cards keep their inset via the slot. */
+  margin-left: -16px;
+  margin-right: -16px;
+  overflow-x: hidden;
+  overflow-y: scroll;
+}
+
+/* One recycled row: a fixed pitch, so the list can place any row by index. */
+.history-slot {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  height: 112px;
+}
+
+.history-row {
+  display: flex;
+  flex-direction: column;
+  height: 104px;
+  box-sizing: border-box;
+  overflow: hidden;
+  gap: 3px;
+  flex-shrink: 0;
+  padding: 10px 12px 11px 12px;
+  border-radius: 18px;
+  background-color: #1c1c1e;
+}
+
+.history-row.is-removed {
+  /* Cleared on the phone: still listed, on a dimmer card. */
+  background-color: #111113;
+}
+
+.history-meta {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  height: 22px;
+}
+
+.history-title {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-size: 15px;
+  line-height: 19px;
+  color: #ffffff;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.history-age {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-size: 13px;
+  line-height: 15px;
+  color: #71717a;
+}
+
+.history-app {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  flex: 1;
+  font-size: 12px;
+  line-height: 15px;
+  color: #a1a1aa;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.history-preview {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-size: 14px;
+  line-height: 18px;
+  color: #d4d4d8;
+}
+
+/* Two lines at most: a text box does not clip its own glyphs, its parent does. */
+.history-preview-box {
+  max-height: 36px;
+  overflow: hidden;
+}
+
+.unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background-color: #3b82f6;
+  flex-shrink: 0;
+}
+
+.unread-dot.is-hidden {
+  background-color: #000000;
+  width: 0;
+}
+
+.read-all {
+  flex: 0 0 auto;
+  margin-top: 8px;
+  height: 37px;
+}
+
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 11px;
+}
+
+.empty-title {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-family: 'Inter';
+  font-size: 20px;
+  line-height: 24px;
+  color: #ffffff;
+}
+
+.empty-line {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-size: 13px;
+  line-height: 19px;
+  color: #a1a1aa;
+}
+
+/* ---- status --------------------------------------------------------------- */
+
+.status-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+}
+
+.head-back {
+  height: 29px;
+  padding: 0 8px 0 0;
+  background-color: #000000;
+  border-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.status-scroll {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: scroll;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.status-row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.status-label {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  width: 79px;
+  font-size: 13px;
+  line-height: 17px;
+  color: #71717a;
+}
+
+.status-value-col {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.status-value {
+  flex: 1;
+  font-size: 14px;
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  line-height: 17px;
+  color: #ffffff;
+}
+
+.status-value.is-accent {
+  color: #a78bfa;
+}
+
+.status-detail {
+  font-size: 13px;
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  line-height: 15px;
+  color: #a1a1aa;
+}
+
+.dashboard-tile {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 9px;
+  border-radius: 13px;
+  background-color: #111113;
+  flex-shrink: 0;
+}
+
+.dashboard-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.dashboard-url {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-size: 13px;
+  line-height: 16px;
+  color: #60a5fa;
+}
+
+.pin-label {
+  margin-top: 7px;
+}
+
+.pin {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-family: 'Inter';
+  font-size: 24px;
+  line-height: 28px;
+  color: #ffffff;
+}
+
+.status-buttons {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  flex-shrink: 0;
+  height: 43px;
+}
+
+/* ---- QR code -------------------------------------------------------------- */
+
+.qr {
+  flex-shrink: 0;
+}
+
+/* ---- setup ---------------------------------------------------------------- */
+
+.setup-step {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-size: 13px;
+  line-height: 17px;
+  color: #a1a1aa;
+  align-self: center;
+}
+
+.setup-join {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px 0;
+}
+
+.setup-ssid {
+  font-family: 'Inter';
+  font-size: 21px;
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  line-height: 25px;
+  color: #60a5fa;
+}
+
+.setup-address {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-size: 13px;
+  line-height: 17px;
+  color: #ffffff;
+  margin-top: 3px;
+  align-self: center;
+}
+
+.setup-error {
+  font-size: 13px;
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  line-height: 16px;
+  color: #f87171;
+  margin-top: 8px;
+}
+
+.setup-skip {
+  flex: 0 0 auto;
+  margin-top: auto;
+  height: 37px;
+}
+
+/* ---- pairing -------------------------------------------------------------- */
+
+.pairing {
+  z-index: 10;
+  justify-content: center;
+  gap: 12px;
+}
+
+.pairing-title {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-family: 'Inter';
+  font-size: 20px;
+  line-height: 24px;
+  color: #ffffff;
+  text-align: center;
+}
+
+.passkey {
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  font-family: 'Inter';
+  font-size: 45px;
+  line-height: 53px;
+  color: #60a5fa;
+  text-align: center;
+}
+
+.pairing-howto {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 8px;
+  padding: 11px;
+  border-radius: 13px;
+  background-color: #111113;
+}
+
+.pairing-platform {
+  font-size: 13px;
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  line-height: 16px;
+  color: #71717a;
+  margin-top: 4px;
+}
+
+.pairing-line {
+  font-size: 13px;
+  --gea-font-charset: '\20 \21 \22 \23 \24 \25 \26 \27 \28 \29 \2a \2b \2c \2d \2e \2f 0123456789\3a \3b \3c \3d \3e \3f \40 ABCDEFGHIJKLMNOPQRSTUVWXYZ\5b \5c \5d \5e \5f \60 abcdefghijklmnopqrstuvwxyz\7b \7c \7d \7e \a0 \a1 \a2 \a3 \a4 \a5 \a6 \a7 \a8 \a9 \aa \ab \ac \ad \ae \af \b0 \b1 \b2 \b3 \b4 \b5 \b6 \b7 \b8 \b9 \ba \bb \bc \bd \be \bf \c0 \c1 \c2 \c3 \c4 \c5 \c6 \c7 \c8 \c9 \ca \cb \cc \cd \ce \cf \d0 \d1 \d2 \d3 \d4 \d5 \d6 \d7 \d8 \d9 \da \db \dc \dd \de \df \e0 \e1 \e2 \e3 \e4 \e5 \e6 \e7 \e8 \e9 \ea \eb \ec \ed \ee \ef \f0 \f1 \f2 \f3 \f4 \f5 \f6 \f7 \f8 \f9 \fa \fb \fc \fd \fe \ff \100 \101 \102 \103 \104 \105 \106 \107 \108 \109 \10a \10b \10c \10d \10e \10f \110 \111 \112 \113 \114 \115 \116 \117 \118 \119 \11a \11b \11c \11d \11e \11f \120 \121 \122 \123 \124 \125 \126 \127 \128 \129 \12a \12b \12c \12d \12e \12f \130 \131 \132 \133 \134 \135 \136 \137 \138 \139 \13a \13b \13c \13d \13e \13f \140 \141 \142 \143 \144 \145 \146 \147 \148 \149 \14a \14b \14c \14d \14e \14f \150 \151 \152 \153 \154 \155 \156 \157 \158 \159 \15a \15b \15c \15d \15e \15f \160 \161 \162 \163 \164 \165 \166 \167 \168 \169 \16a \16b \16c \16d \16e \16f \170 \171 \172 \173 \174 \175 \176 \177 \178 \179 \17a \17b \17c \17d \17e \17f \2010 \2011 \2012 \2013 \2014 \2015 \2016 \2017 \2018 \2019 \201a \201b \201c \201d \201e \201f \2020 \2021 \2022 \2023 \2024 \2025 \2026 \2027 \20ac \2122';
+  line-height: 18px;
+  color: #e4e4e7;
+}

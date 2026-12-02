@@ -1,0 +1,8 @@
+@font-face {
+  font-family: 'Ioskeley Mono';
+  src: url('../../assets/fonts/IoskeleyMonoNL-SemiCondensed.ttf');
+}
+
+.ioskeley {
+  font-family: 'Ioskeley Mono';
+}

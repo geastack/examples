@@ -1,0 +1,51 @@
+{
+  "name": "@geastack/example-notify-sender",
+  "type": "module",
+  "scripts": {
+    "build": "gea build --target ios",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@geajs/core": "^1.5.1",
+    "@geastack/apple": "^0.2.32",
+    "@geastack/core": "^0.1.70"
+  },
+  "devDependencies": {
+    "@babel/parser": "latest",
+    "@babel/traverse": "latest",
+    "@babel/types": "latest",
+    "@geajs/vite-plugin": "^1.5.0",
+    "opentype.js": "^1.3.4",
+    "typescript": "^5.9.3",
+    "vite": "latest"
+  },
+  "gea": {
+    "id": "notify-sender",
+    "name": "Notify",
+    "entry": "index.tsx",
+    "runtime": "gea",
+    "targets": {
+      "web": false,
+      "esp32": false,
+      "geaos": false,
+      "ios": true,
+      "android": true
+    },
+    "icons": {
+      "32": "icons/icon-32.png",
+      "64": "icons/icon-64.png",
+      "128": "icons/icon-128.png",
+      "256": "icons/icon-256.png",
+      "512": "icons/icon-512.png"
+    },
+    "launcher": {
+      "description": "test notifications for Relay",
+      "order": 40,
+      "accent": "#ff8a3d",
+      "hidden": false
+    }
+  },
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0"
+}

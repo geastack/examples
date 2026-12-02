@@ -1,4 +1,5 @@
 import { ReactiveComponent, mount } from '@geastack/core'
+import './App.css'
 
 // EXPERIMENTAL: component-as-store tic-tac-toe with a REAL array board.
 // `cells` is a string[] — the board renders via `{this.cells.map(...)}` (keyed
@@ -50,19 +51,19 @@ export class App extends ReactiveComponent {
   template() {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#07111f', padding: 16, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-        <span style={{ fontSize: 24, color: '#f8fafc' }}>{this.status}</span>
+        <span class="ioskeley" style={{ fontSize: 24, color: '#f8fafc' }}>{this.status}</span>
         <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', width: 222, gap: 6 }}>
           {this.cells.map((cell, index) => (
             <div
-              style={{ display: 'flex', width: 70, height: 70, borderRadius: 8, backgroundColor: '#0f172a', borderWidth: 2, borderColor: '#1e293b', alignItems: 'center', justifyContent: 'center' }}
+              style={{ display: 'flex', boxSizing: 'border-box', width: 70, height: 70, borderRadius: 8, backgroundColor: '#0f172a', borderStyle: 'solid', borderWidth: 2, borderColor: '#1e293b', alignItems: 'center', justifyContent: 'center' }}
               onClick={() => this.play(index)}
             >
-              <span style={{ fontSize: 40, color: cell == 'O' ? '#fca5a5' : '#67e8f9' }}>{cell}</span>
+              <span class="ioskeley" style={{ fontSize: 40, color: cell == 'O' ? '#fca5a5' : '#67e8f9' }}>{cell}</span>
             </div>
           ))}
         </div>
-        <div style={{ display: 'flex', width: 120, height: 40, borderRadius: 8, backgroundColor: '#111827', borderWidth: 2, borderColor: '#475569', alignItems: 'center', justifyContent: 'center' }} onClick={() => this.reset()}>
-          <span style={{ fontSize: 16, color: '#cbd5e1' }}>Reset</span>
+        <div style={{ display: 'flex', width: 120, height: 40, borderRadius: 8, backgroundColor: '#111827', borderStyle: 'solid', borderWidth: 2, borderColor: '#475569', alignItems: 'center', justifyContent: 'center' }} onClick={() => this.reset()}>
+          <span class="ioskeley" style={{ fontSize: 16, color: '#cbd5e1' }}>Reset</span>
         </div>
       </div>
     )

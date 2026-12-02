@@ -5,6 +5,7 @@
   "description": "geastack example apps — demo gallery as an npm workspace.",
   "workspaces": [
     "apps/*",
+    "apps/notification-center/*",
     "tools/*"
   ],
   "license": "MIT",

@@ -8,6 +8,7 @@ export class Card extends Component {
           width: '320px',
           backgroundColor: '#1F2937',
           borderRadius: '16px',
+          borderStyle: 'solid',
           borderWidth: '2px',
           borderColor: '#374151',
           padding: '20px',

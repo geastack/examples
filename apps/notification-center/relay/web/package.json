@@ -1,0 +1,23 @@
+{
+  "name": "@geastack/relay-dashboard",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Relay's web dashboard: a geajs single-page app served gzipped from the device's flash.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:device": "npm run build && node scripts/emit-device-assets.mjs",
+    "preview": "vite preview",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@geajs/core": "^1.5.1"
+  },
+  "devDependencies": {
+    "@geajs/vite-plugin": "^1.5.0",
+    "@types/node": "^22.15.3",
+    "typescript": "~5.9.3",
+    "vite": "^8.0.0"
+  }
+}

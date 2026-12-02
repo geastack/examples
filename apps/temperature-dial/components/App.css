@@ -126,6 +126,7 @@ body,
   border-radius: 4.0625vmin;
   background-color: #101d31;
   border-width: 1px;
+  border-style: solid;
   border-color: #32425a;
   display: flex;
   flex-direction: row;
@@ -161,6 +162,7 @@ body,
   background-color: #ffffff;
   color: #07101f;
   border-width: 1px;
+  border-style: solid;
   border-color: #ffffff;
   display: flex;
   align-items: center;

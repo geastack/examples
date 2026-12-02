@@ -5,6 +5,7 @@
   height: clamp(52px, 11vh, 150px);
   border-radius: clamp(8px, 2.5vh, 30px);
   border-width: 2px;
+  border-style: solid;
   justify-content: center;
   align-items: center;
   background-color: #1f2937;

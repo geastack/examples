@@ -243,6 +243,7 @@
   height: 28vh;
   background-color: #111827;
   border-width: 1px;
+  border-style: solid;
   border-color: #f97316;
   border-radius: 1vw;
   align-items: center;
@@ -312,6 +313,7 @@
   .tetris-overlay-card,
   .tetris-restart-button {
     border-width: 1px;
+    border-style: solid;
     border-color: #000000;
   }
 

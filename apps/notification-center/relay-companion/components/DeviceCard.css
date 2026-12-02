@@ -1,0 +1,155 @@
+.device-head {
+  align-items: center;
+  display: flex;
+  gap: 14px;
+}
+
+.device-mark {
+  align-items: center;
+  background: var(--surface-2);
+  border-radius: 14px;
+  display: flex;
+  flex: 0 0 auto;
+  height: 52px;
+  justify-content: center;
+  width: 52px;
+}
+
+.device-screen {
+  background: var(--faint);
+  border-radius: 5px;
+  height: 22px;
+  width: 30px;
+}
+
+.device-mark-good .device-screen {
+  background: var(--good);
+}
+
+.device-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.device-name {
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 24px;
+}
+
+.device-detail {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.row-toggle {
+  align-items: center;
+  background: var(--surface-2);
+  border-radius: 16px;
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 14px 16px;
+  width: 100%;
+}
+
+.row-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.row-title {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.row-copy {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 17px;
+}
+
+.stats {
+  display: flex;
+  gap: 10px;
+}
+
+.stat {
+  background: var(--surface-2);
+  border-radius: 16px;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 96px;
+  padding: 12px 14px;
+}
+
+.stat-wide {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.stat-value {
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 28px;
+}
+
+.stat-text {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 28px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stat-label {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.action {
+  align-items: center;
+  background: var(--surface-2);
+  border-radius: 999px;
+  display: flex;
+  flex: 1 1 0;
+  height: 44px;
+  justify-content: center;
+}
+
+.action-primary {
+  background: var(--good);
+}
+
+.action-label {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.action-label-primary {
+  color: var(--good-ink);
+  font-weight: 700;
+}
