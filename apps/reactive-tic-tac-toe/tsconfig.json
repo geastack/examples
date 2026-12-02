@@ -9,7 +9,9 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "jsx": "preserve"
+    "ignoreDeprecations": "5.0",
+    "jsx": "preserve",
+    "types": []
   },
   "include": [
     "**/*.tsx",
