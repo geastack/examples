@@ -562,20 +562,33 @@ export class RelayController {
       this.slotRowH = rowH
       this.slotsStale = true
     }
-    let next: HistorySlot[] | null = null
     for (let k = 0; k < LIST_SLOTS; k++) {
       // Slot k always holds a row index congruent to k, so a scroll by one row
       // re-fills one slot instead of all of them.
       const idx = start + ((((k - start) % LIST_SLOTS) + LIST_SLOTS) % LIST_SLOTS)
       if (this.slotRows[k] == idx && !this.slotsStale) continue
       this.slotRows[k] = idx
-      if (next == null) next = ui.slots.slice()
-      next[k] = this.slotFor(k, idx, rowH)
+      this.fillSlot(ui.slots[k], this.slotFor(k, idx, rowH))
     }
-    // A new array, not writes into the old one: the list re-renders on the
-    // array's replacement; unchanged slots keep their objects and are skipped.
-    if (next != null) ui.slots = next
     this.slotsStale = false
+  }
+
+  // Writes a re-filled slot's fields into the live slot object. Replacing the
+  // array (or the object) instead made the renderer tear down and rebuild every
+  // slot's nodes, which knocked each re-fill frame of a fling off the native
+  // scroll fast path onto a full relayout (~30 ms a frame).
+  fillSlot(slot: HistorySlot, next: HistorySlot) {
+    if (slot.id != next.id) slot.id = next.id
+    if (slot.appName != next.appName) slot.appName = next.appName
+    if (slot.initial != next.initial) slot.initial = next.initial
+    if (slot.color != next.color) slot.color = next.color
+    if (slot.title != next.title) slot.title = next.title
+    if (slot.preview != next.preview) slot.preview = next.preview
+    if (slot.age != next.age) slot.age = next.age
+    if (slot.unread != next.unread) slot.unread = next.unread
+    if (slot.removed != next.removed) slot.removed = next.removed
+    if (slot.top != next.top) slot.top = next.top
+    if (slot.shown != next.shown) slot.shown = next.shown
   }
 
   slotFor(slot: number, idx: number, rowH: number): HistorySlot {

@@ -278,6 +278,9 @@
   overflow: hidden;
   gap: 3px;
   flex-shrink: 0;
+  /* The slot is a flex row and this row will not shrink, so without a width it
+     takes its max-content width: a long nowrap title made the card overflow. */
+  width: 100%;
   padding: 10px 12px 11px 12px;
   border-radius: 18px;
   background-color: #1c1c1e;
@@ -345,9 +348,15 @@
   flex-shrink: 0;
 }
 
+/* Hidden by painting it the row's colour, keeping its width: a width change
+   is layout, and a recycled slot flipping read/unread mid-fling then dropped
+   that frame off the native scroll fast path onto a full relayout. */
 .unread-dot.is-hidden {
-  background-color: #000000;
-  width: 0;
+  background-color: #1c1c1e;
+}
+
+.history-row.is-removed .unread-dot.is-hidden {
+  background-color: #111113;
 }
 
 .read-all {

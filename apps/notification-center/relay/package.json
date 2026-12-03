@@ -38,12 +38,7 @@
       "order": 23,
       "accent": "#3b82f6",
       "hidden": false
-    },
-    "defines": [
-      "GEA_EMBEDDED_PERF=1",
-      "GEA_FRAME_PERF_LOG=1",
-      "GEA_SCROLL_TRACE=1"
-    ]
+    }
   },
   "name": "@geastack/example-relay",
   "type": "module",
