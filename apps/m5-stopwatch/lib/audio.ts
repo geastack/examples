@@ -138,7 +138,7 @@ export async function microphone(enabled: boolean): Promise<void> {
     })
 
     node.port.onmessage = (event) => {
-      if (typeof event.data === 'string') {
+      if (typeof event.data === 'string' || event.data === null) {
         return
       }
 
