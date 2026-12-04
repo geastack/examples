@@ -15,7 +15,7 @@
   },
   "devDependencies": {
     "@geajs/vite-plugin": "^1.5.0",
-    "@geastack/cli": "^0.1.129",
+    "@geastack/cli": "^0.1.136",
     "typescript": "6.0.2",
     "vite": "8.0.8"
   },

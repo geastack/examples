@@ -14,9 +14,9 @@
     "test:balls:device": "node scripts/check-bouncing-balls-fps.mjs --device"
   },
   "devDependencies": {
-    "@geastack/cli": "^0.1.132",
+    "@geastack/cli": "^0.1.136",
     "@geastack/compiler": "^1.0.81",
-    "@geastack/geatsc-plugin-gea": "^0.1.31",
+    "@geastack/geatsc-plugin-gea": "^0.1.37",
     "@geastack/targets": "^0.1.128",
     "typescript": "~5.9.3"
   },
