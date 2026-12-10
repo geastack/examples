@@ -1,0 +1,29 @@
+.demo-app {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  background-color: #0b0f17;
+  color: #e5e7eb;
+  font-size: 14px;
+  padding: 16px;
+  gap: 6px;
+}
+
+.demo-title {
+  font-size: 22px;
+  color: #ffffff;
+}
+
+.demo-frames {
+  font-size: 28px;
+  color: #34d399;
+}
+
+.demo-status {
+  color: #9ca3af;
+}
+
+.demo-row {
+  font-size: 13px;
+}
