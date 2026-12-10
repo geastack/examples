@@ -1,0 +1,41 @@
+.bench-app {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  background-color: #0b0f17;
+  color: #e5e7eb;
+  font-size: 14px;
+  padding: 16px 16px 60px 16px;
+  gap: 4px;
+  overflow: scroll;
+}
+
+.bench-title {
+  font-size: 22px;
+  color: #ffffff;
+}
+
+.bench-status {
+  font-size: 13px;
+  color: #f59e0b;
+}
+
+.bench-row {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+}
+
+.cell-grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.cell {
+  width: 34px;
+  font-size: 10px;
+  color: #93c5fd;
+}

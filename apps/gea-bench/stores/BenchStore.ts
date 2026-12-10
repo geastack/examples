@@ -184,6 +184,104 @@ function mandelbrot(DIM: number): number {
   return Math.floor(Math.abs(escapeSum) % 1000000000)
 }
 
+// The same kernel with the iterate held in `f32`: single precision on the
+// hardware FPU, which is what the native column computes in.
+function mandelbrotF32(DIM: number): number {
+  const MAX_ITER = 100
+  let escapeSum = 0
+  for (let py = 0; py < DIM; py++) {
+    for (let px = 0; px < DIM; px++) {
+      const y0: f32 = (py / DIM) * 2 - 1
+      const x0: f32 = (px / DIM) * 3 - 2
+      let x: f32 = 0
+      let y: f32 = 0
+      let it = 0
+      while (x * x + y * y <= 4 && it < MAX_ITER) {
+        const xt: f32 = x * x - y * y + x0
+        y = 2 * x * y + y0
+        x = xt
+        it++
+      }
+      escapeSum += it
+    }
+  }
+  return Math.floor(Math.abs(escapeSum) % 1000000000)
+}
+
+// A particle step over class fields and a returning helper, once in `number`
+// and once in `f32`: storage and returns, not just locals, decide whether the
+// loop runs on the single-precision FPU.
+class ParticleD {
+  x: number = 0
+  y: number = 0
+  vx: number = 0
+  vy: number = 0
+}
+class ParticleF {
+  x: f32 = 0
+  y: f32 = 0
+  vx: f32 = 0
+  vy: f32 = 0
+}
+function dragD(v: number, k: number): number {
+  return v - v * k
+}
+function dragF(v: f32, k: f32): f32 {
+  return v - v * k
+}
+function particlesNumber(count: number, steps: number): number {
+  const ps: ParticleD[] = []
+  for (let i = 0; i < count; i++) {
+    const p = new ParticleD()
+    p.x = (i % 16) * 0.5
+    p.y = Math.floor(i / 16) * 0.5
+    p.vx = (i % 7) * 0.13 - 0.4
+    p.vy = (i % 5) * 0.11
+    ps.push(p)
+  }
+  for (let s = 0; s < steps; s++) {
+    for (const p of ps) {
+      p.vy = dragD(p.vy - 0.0981, 0.01)
+      p.vx = dragD(p.vx, 0.01)
+      p.x = p.x + p.vx * 0.016
+      p.y = p.y + p.vy * 0.016
+      if (p.y < 0) {
+        p.y = -p.y
+        p.vy = -p.vy * 0.8
+      }
+    }
+  }
+  let sum = 0
+  for (const p of ps) sum = sum + p.x + p.y
+  return Math.floor(Math.abs(sum) * 1000)
+}
+function particlesF32(count: number, steps: number): number {
+  const ps: ParticleF[] = []
+  for (let i = 0; i < count; i++) {
+    const p = new ParticleF()
+    p.x = (i % 16) * 0.5
+    p.y = Math.floor(i / 16) * 0.5
+    p.vx = (i % 7) * 0.13 - 0.4
+    p.vy = (i % 5) * 0.11
+    ps.push(p)
+  }
+  for (let s = 0; s < steps; s++) {
+    for (const p of ps) {
+      p.vy = dragF(p.vy - 0.0981, 0.01)
+      p.vx = dragF(p.vx, 0.01)
+      p.x = p.x + p.vx * 0.016
+      p.y = p.y + p.vy * 0.016
+      if (p.y < 0) {
+        p.y = -p.y
+        p.vy = -p.vy * 0.8
+      }
+    }
+  }
+  let sum = 0
+  for (const p of ps) sum = sum + p.x + p.y
+  return Math.floor(Math.abs(sum) * 1000)
+}
+
 // NOTE: binary_trees is omitted on-device — its sumTree(node: TreeNode | null)
 // recursion currently boxes the nullable refcounted TreeNode to gea_cpp_value,
 // which won't bind to the emitted `const TreeNode&` param (a separate gea
@@ -275,7 +373,7 @@ const SIZES = {
 }
 const ITEM_COUNT = 20
 const JSON_REPS = 1
-const ROW_COUNT = 24
+const ROW_COUNT = 27
 
 class BenchStore extends Store {
   rows: Row[] = []
@@ -441,11 +539,20 @@ class BenchStore extends Store {
         gea: -1,
         native: this.time(() => nativeBench.ttfCachedRun(48, 50))
       }
-    return {
-      name: 'ttf run cached 81px x20',
-      gea: -1,
-      native: this.time(() => nativeBench.ttfCachedRun(81, 20))
-    }
+    if (i === 23)
+      return {
+        name: 'ttf run cached 81px x20',
+        gea: -1,
+        native: this.time(() => nativeBench.ttfCachedRun(81, 20))
+      }
+    if (i === 24)
+      return {
+        name: 'mandelbrot f32 32^2',
+        gea: this.time(() => mandelbrotF32(SIZES.mandel)),
+        native: this.time(() => nativeBench.mandelbrot(SIZES.mandel))
+      }
+    if (i === 25) return { name: 'particles number 256x100', gea: this.time(() => particlesNumber(256, 100)), native: -1 }
+    return { name: 'particles f32 256x100', gea: this.time(() => particlesF32(256, 100)), native: -1 }
   }
 
   runNext() {
