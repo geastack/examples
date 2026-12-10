@@ -1,0 +1,36 @@
+{
+  "name": "@geastack/example-worker-demo",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0",
+  "scripts": {
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@geajs/core": "^1.5.1",
+    "@geastack/core": "^0.1.70"
+  },
+  "devDependencies": {
+    "@geajs/vite-plugin": "^1.5.0",
+    "typescript": "^5.9.3",
+    "vite": "latest"
+  },
+  "gea": {
+    "id": "worker-demo",
+    "name": "Worker Demo",
+    "entry": "index.tsx",
+    "runtime": "gea",
+    "targets": {
+      "web": true,
+      "esp32": true,
+      "rp2350": true
+    },
+    "launcher": {
+      "description": "a dedicated worker counting primes while the UI keeps animating",
+      "order": 999,
+      "accent": "#34d399",
+      "hidden": true
+    }
+  }
+}
