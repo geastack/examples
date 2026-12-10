@@ -1,0 +1,52 @@
+* {
+  box-sizing: border-box;
+}
+
+.screen {
+  width: 100vw;
+  height: 100vh;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 16px;
+  gap: 9px;
+}
+
+.title {
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 80px;
+  padding: 0 10px;
+  background: #141518;
+  border-radius: 16px;
+}
+
+.anim {
+  width: 64px;
+  height: 64px;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.label {
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.hint {
+  color: #8a8f99;
+  font-size: 12px;
+}
