@@ -1,5 +1,4 @@
 #include "gea/apple/native_bridge.h"
-#include "gea_f32.h"
 
 #import <AppKit/AppKit.h>
 #import <ImageIO/ImageIO.h>
@@ -686,7 +685,7 @@ static Mat4 identity() {
   return out;
 }
 
-static Mat4 matFromColumnMajorVector(const std::vector<gea_f32> &values, std::size_t offset) {
+static Mat4 matFromColumnMajorVector(const std::vector<float> &values, std::size_t offset) {
   Mat4 out = identity();
   if (offset + 15 >= values.size()) return out;
   for (int i = 0; i < 16; i++) {
@@ -2232,8 +2231,8 @@ static void drawUploadedVertices(
 
 static Color4 colorForMeshBufferVertex(
   const SceneFrame &frame,
-  const std::vector<gea_f32> &normals,
-  const std::vector<gea_f32> &colors,
+  const std::vector<float> &normals,
+  const std::vector<float> &colors,
   int vertexIndex,
   Color4 materialColor
 ) {
@@ -2269,7 +2268,7 @@ static Color4 colorForMeshBufferVertex(
 }
 
 static Vec3 normalForMeshBufferVertex(
-  const std::vector<gea_f32> &normals,
+  const std::vector<float> &normals,
   int vertexIndex
 ) {
   if (vertexIndex < 0) return Vec3{0.0f, 1.0f, 0.0f};
@@ -2286,7 +2285,7 @@ static Vec3 normalForMeshBufferVertex(
 }
 
 static void uvForMeshBufferVertex(
-  const std::vector<gea_f32> &uvs,
+  const std::vector<float> &uvs,
   int vertexIndex,
   float &u,
   float &v
@@ -2303,11 +2302,11 @@ static void uvForMeshBufferVertex(
 static void pushMeshBufferVertex(
   std::vector<float> &vertices,
   const SceneFrame &frame,
-  const std::vector<gea_f32> &positions,
-  const std::vector<gea_f32> &normals,
-  const std::vector<gea_f32> &colors,
-  const std::vector<gea_f32> &uvs0,
-  const std::vector<gea_f32> &uvs1,
+  const std::vector<float> &positions,
+  const std::vector<float> &normals,
+  const std::vector<float> &colors,
+  const std::vector<float> &uvs0,
+  const std::vector<float> &uvs1,
   int vertexIndex,
   Color4 materialColor
 ) {
@@ -2339,11 +2338,11 @@ static void pushMeshBufferVertex(
 
 static std::vector<float> createMeshVertexBuffer(
   const SceneFrame &frame,
-  const std::vector<gea_f32> &positions,
-  const std::vector<gea_f32> &normals,
-  const std::vector<gea_f32> &colors,
-  const std::vector<gea_f32> &uvs0,
-  const std::vector<gea_f32> &uvs1
+  const std::vector<float> &positions,
+  const std::vector<float> &normals,
+  const std::vector<float> &colors,
+  const std::vector<float> &uvs0,
+  const std::vector<float> &uvs1
 ) {
   std::vector<float> vertices;
   const int vertexCount = static_cast<int>(positions.size() / 3);
@@ -2366,7 +2365,7 @@ static std::vector<float> createMeshVertexBuffer(
 }
 
 static std::vector<std::uint16_t> createMeshElementIndices(
-  const std::vector<gea_f32> &indices,
+  const std::vector<float> &indices,
   int vertexCount
 ) {
   std::vector<std::uint16_t> elements;
@@ -3039,12 +3038,12 @@ static double createUploadedMeshBuffer(
   double demoCode,
   double materialCode,
   double materialColor,
-  const std::vector<gea_f32> &positions,
-  const std::vector<gea_f32> &normals,
-  const std::vector<gea_f32> &indices,
-  const std::vector<gea_f32> &colors,
-  const std::vector<gea_f32> &uvs0,
-  const std::vector<gea_f32> &uvs1,
+  const std::vector<float> &positions,
+  const std::vector<float> &normals,
+  const std::vector<float> &indices,
+  const std::vector<float> &colors,
+  const std::vector<float> &uvs0,
+  const std::vector<float> &uvs1,
   double textureHandle,
   double metallicRoughnessTextureHandle,
   double occlusionTextureHandle,
@@ -3370,12 +3369,12 @@ extern "C" double gea_three_angle_host_create_mesh_buffer(
   double demoCode,
   double materialCode,
   double materialColor,
-  const std::vector<gea_f32> &positions,
-  const std::vector<gea_f32> &normals,
-  const std::vector<gea_f32> &indices,
-  const std::vector<gea_f32> &colors
+  const std::vector<float> &positions,
+  const std::vector<float> &normals,
+  const std::vector<float> &indices,
+  const std::vector<float> &colors
 ) {
-  static const std::vector<gea_f32> emptyUvs;
+  static const std::vector<float> emptyUvs;
   return createUploadedMeshBuffer(
     demoCode,
     materialCode,
@@ -3415,12 +3414,12 @@ extern "C" double gea_three_angle_host_create_textured_mesh_buffer(
   double demoCode,
   double materialCode,
   double materialColor,
-  const std::vector<gea_f32> &positions,
-  const std::vector<gea_f32> &normals,
-  const std::vector<gea_f32> &indices,
-  const std::vector<gea_f32> &colors,
-  const std::vector<gea_f32> &uvs0,
-  const std::vector<gea_f32> &uvs1,
+  const std::vector<float> &positions,
+  const std::vector<float> &normals,
+  const std::vector<float> &indices,
+  const std::vector<float> &colors,
+  const std::vector<float> &uvs0,
+  const std::vector<float> &uvs1,
   double textureHandle,
   double metallicRoughnessTextureHandle,
   double occlusionTextureHandle,
@@ -3592,7 +3591,7 @@ extern "C" void gea_three_angle_host_render_mesh_buffer_part(
 
 extern "C" double gea_three_angle_host_create_mesh_scene(
   double demoCode,
-  const std::vector<gea_f32> &meshBufferHandles
+  const std::vector<float> &meshBufferHandles
 ) {
   if (!gAngle.ready || !gAngle.rendererReady) return 0.0;
   UploadedMeshScene scene;
@@ -3629,22 +3628,22 @@ extern "C" double gea_three_angle_host_create_mesh_scene(
 
 extern "C" double gea_three_angle_host_create_animated_mesh_scene(
   double demoCode,
-  const std::vector<gea_f32> &meshBufferHandles,
-  const std::vector<gea_f32> &meshBufferNodeIndices,
-  const std::vector<gea_f32> &nodeParentIndices,
-  const std::vector<gea_f32> &nodeTrsModes,
-  const std::vector<gea_f32> &nodeBaseMatrices,
-  const std::vector<gea_f32> &nodeBaseTranslations,
-  const std::vector<gea_f32> &nodeBaseRotations,
-  const std::vector<gea_f32> &nodeBaseScales,
-  const std::vector<gea_f32> &modelMatrix,
-  const std::vector<gea_f32> &animationChannelNodeIndices,
-  const std::vector<gea_f32> &animationChannelPathCodes,
-  const std::vector<gea_f32> &animationChannelInputOffsets,
-  const std::vector<gea_f32> &animationChannelInputCounts,
-  const std::vector<gea_f32> &animationChannelOutputOffsets,
-  const std::vector<gea_f32> &animationTimes,
-  const std::vector<gea_f32> &animationValues,
+  const std::vector<float> &meshBufferHandles,
+  const std::vector<float> &meshBufferNodeIndices,
+  const std::vector<float> &nodeParentIndices,
+  const std::vector<float> &nodeTrsModes,
+  const std::vector<float> &nodeBaseMatrices,
+  const std::vector<float> &nodeBaseTranslations,
+  const std::vector<float> &nodeBaseRotations,
+  const std::vector<float> &nodeBaseScales,
+  const std::vector<float> &modelMatrix,
+  const std::vector<float> &animationChannelNodeIndices,
+  const std::vector<float> &animationChannelPathCodes,
+  const std::vector<float> &animationChannelInputOffsets,
+  const std::vector<float> &animationChannelInputCounts,
+  const std::vector<float> &animationChannelOutputOffsets,
+  const std::vector<float> &animationTimes,
+  const std::vector<float> &animationValues,
   double animationDuration
 ) {
   if (!gAngle.ready || !gAngle.rendererReady) return 0.0;
@@ -3720,9 +3719,9 @@ extern "C" double gea_three_angle_host_create_animated_mesh_scene(
     scene.animationChannels.push_back(channel);
   }
   scene.animationTimes.reserve(animationTimes.size());
-  for (gea_f32 value : animationTimes) scene.animationTimes.push_back(static_cast<float>(value));
+  for (float value : animationTimes) scene.animationTimes.push_back(static_cast<float>(value));
   scene.animationValues.reserve(animationValues.size());
-  for (gea_f32 value : animationValues) scene.animationValues.push_back(static_cast<float>(value));
+  for (float value : animationValues) scene.animationValues.push_back(static_cast<float>(value));
   scene.animationDuration = static_cast<float>(animationDuration);
   updateSceneBindWorldMatrices(scene);
 
@@ -4046,15 +4045,15 @@ static Mat4 localMatrixForCgltfNode(const cgltf_node &node) {
   return matFromTrs(translation, rotation, scaleValue);
 }
 
-static std::vector<gea_f32> geaVectorFromFloats(const std::vector<float> &values) {
-  std::vector<gea_f32> out;
+static std::vector<float> geaVectorFromFloats(const std::vector<float> &values) {
+  std::vector<float> out;
   out.reserve(values.size());
   for (float value : values) out.emplace_back(value);
   return out;
 }
 
-static std::vector<gea_f32> geaVectorFromInts(const std::vector<int> &values) {
-  std::vector<gea_f32> out;
+static std::vector<float> geaVectorFromInts(const std::vector<int> &values) {
+  std::vector<float> out;
   out.reserve(values.size());
   for (int value : values) out.emplace_back(value);
   return out;
@@ -4621,13 +4620,13 @@ extern "C" double gea_three_angle_host_create_littlest_tokyo_scene(
   }
 
   auto geaVector = [](const std::vector<float> &values) {
-    std::vector<gea_f32> out;
+    std::vector<float> out;
     out.reserve(values.size());
     for (float value : values) out.emplace_back(value);
     return out;
   };
   auto geaIndexVector = [](const std::vector<int> &values) {
-    std::vector<gea_f32> out;
+    std::vector<float> out;
     out.reserve(values.size());
     for (int value : values) out.emplace_back(value);
     return out;
@@ -4640,12 +4639,12 @@ extern "C" double gea_three_angle_host_create_littlest_tokyo_scene(
   scene.meshBufferHandles.reserve(payload.chunks.size());
   scene.meshBufferNodeIndices.reserve(payload.chunks.size());
   for (const LittlestTokyoScenePayload::Chunk &chunk : payload.chunks) {
-    std::vector<gea_f32> positions = geaVector(chunk.positions);
-    std::vector<gea_f32> normals = geaVector(chunk.normals);
-    std::vector<gea_f32> indices = geaIndexVector(chunk.indices);
-    std::vector<gea_f32> colors = geaVector(chunk.colors);
-    std::vector<gea_f32> uv0s = geaVector(chunk.uv0s);
-    std::vector<gea_f32> uv1s = geaVector(chunk.uv1s);
+    std::vector<float> positions = geaVector(chunk.positions);
+    std::vector<float> normals = geaVector(chunk.normals);
+    std::vector<float> indices = geaIndexVector(chunk.indices);
+    std::vector<float> colors = geaVector(chunk.colors);
+    std::vector<float> uv0s = geaVector(chunk.uv0s);
+    std::vector<float> uv1s = geaVector(chunk.uv1s);
     const double createdHandle = createUploadedMeshBuffer(
       demoCode,
       1.0,
