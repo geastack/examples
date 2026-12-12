@@ -40,7 +40,7 @@ const counts = {
   recordGetLiteral: count('record_get_literal'),
   recordSetLiteral: count('record_set_literal'),
   vectorDouble: count('std::vector<double>'),
-  vectorF32: count('std::vector<gea_f32>'),
+  vectorF32: count('std::vector<float>'),
   vectorDoubleFallbackCast: count('vector_fallback_cast<double>'),
   hostCreateMeshBufferByValue: count('gea_three_angle_host_create_mesh_buffer(double demoCode, double materialCode, double materialColor, std::vector<double> positions'),
   hostCreateTexturedMeshBufferByValue: count('gea_three_angle_host_create_textured_mesh_buffer(double demoCode, double materialCode, double materialColor, std::vector<double> positions'),
