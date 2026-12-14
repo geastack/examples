@@ -2,8 +2,44 @@ import { Profiler, Store } from '@geastack/core'
 import { elapsedText } from '../../lib/model'
 import { FactorySpring } from '../app_watch_face/view/animation'
 
-const swLeftPress = new FactorySpring(0.3, 0.5)
-const swRightPress = new FactorySpring(0.3, 0.5)
+class ButtonMotion {
+  private spring = new FactorySpring(0.3, 0.5)
+  private returning = false
+
+  reset(now: number) {
+    this.returning = false
+    this.spring.teleport(0, now)
+  }
+
+  press(pressed: boolean, now: number) {
+    // Both edges can arrive before a single frame is drawn. Only defer
+    // the visual return, never the action associated with the release.
+    if (pressed) {
+      this.returning = false
+      this.spring.move(1, now)
+    } else if (this.spring.target === 1) {
+      if (this.spring.value >= 0.8) {
+        this.spring.move(0, now)
+      } else {
+        this.returning = true
+      }
+    }
+  }
+
+  update(now: number) {
+    const value = this.spring.update(now)
+
+    if (this.returning && value >= 0.8) {
+      this.returning = false
+      this.spring.move(0, now)
+    }
+
+    return value
+  }
+}
+
+const swLeftPress = new ButtonMotion()
+const swRightPress = new ButtonMotion()
 
 export class StopwatchStore extends Store {
   swLeftX = 0
@@ -15,6 +51,60 @@ export class StopwatchStore extends Store {
   swAccumulated = 0
   elapsed = 'OO:OO:OO.OO'
   laps: { id: number; text: string }[] = []
+
+  // Alternate two six-row blocks. Each is taller than the viewport, so
+  // crossing a block boundary recycles only the offscreen block.
+  lapLabels = ''
+  lapTimes = ''
+  lapTop = 16
+  oddLapLabels = ''
+  oddLapTimes = ''
+  oddLapTop = 304
+  lapHeight = 0
+  emptyLabel = '-.-'
+  private firstBlock = 0
+
+  showLaps(scrollTop: number) {
+    const first = Math.max(0, Math.floor((scrollTop - 16) / 288))
+
+    if (first !== this.firstBlock) {
+      this.firstBlock = first
+      this.refreshLaps()
+    }
+  }
+
+  private refreshLaps() {
+    this.lapHeight = this.laps.length * 48
+    this.emptyLabel = this.laps.length === 0 ? '-.-' : ''
+    this.fillBlock(this.firstBlock)
+    this.fillBlock(this.firstBlock + 1)
+  }
+
+  private fillBlock(block: number) {
+    const first = block * 6
+    const top = 16 + first * 48
+    let labels = ''
+    let times = ''
+    const end = Math.min(first + 6, this.laps.length)
+
+    for (let i = first; i < end; i++) {
+      const lap = this.laps[i]
+      const separator = i === first ? '' : '\n'
+
+      labels += separator + 'LAP ' + lap.id
+      times += separator + lap.text
+    }
+
+    if (block % 2 === 0) {
+      this.lapTop = top
+      this.lapLabels = labels
+      this.lapTimes = times
+    } else {
+      this.oddLapTop = top
+      this.oddLapLabels = labels
+      this.oddLapTimes = times
+    }
+  }
 
   right() {
     const timestamp = Profiler.nowUs() / 1000
@@ -35,17 +125,17 @@ export class StopwatchStore extends Store {
         id: this.laps.length + 1,
         text: elapsedText(this.swAccumulated + Profiler.nowUs() / 1000 - this.swStart),
       })
+      this.refreshLaps()
     } else if (this.swState === 2) {
-      this.swAccumulated = 0
-      this.swState = 0
-      this.laps = []
-      this.elapsed = 'OO:OO:OO.OO'
+      this.reset()
     }
   }
 
   enter(timestamp: number) {
-    swLeftPress.teleport(0, timestamp)
-    swRightPress.teleport(0, timestamp)
+    this.firstBlock = 0
+    this.refreshLaps()
+    swLeftPress.reset(timestamp)
+    swRightPress.reset(timestamp)
     this.swLeftX = 0
     this.swLeftY = 0
     this.swRightX = 0
@@ -56,20 +146,16 @@ export class StopwatchStore extends Store {
     this.swState = 0
     this.swAccumulated = 0
     this.laps = []
+    this.firstBlock = 0
+    this.refreshLaps()
     this.elapsed = 'OO:OO:OO.OO'
   }
 
   press(code: number, pressed: boolean, timestamp: number) {
     if (code === 37) {
-      swLeftPress.move(pressed ? 1 : 0, timestamp)
-      if (pressed) {
-        this.left()
-      }
+      swLeftPress.press(pressed, timestamp)
     } else {
-      swRightPress.move(pressed ? 1 : 0, timestamp)
-      if (pressed) {
-        this.right()
-      }
+      swRightPress.press(pressed, timestamp)
     }
   }
 

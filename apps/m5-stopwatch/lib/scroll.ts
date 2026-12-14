@@ -126,14 +126,18 @@ export class FactoryPointerHistory {
         this.recentTimes[this.recentIndex] = timestamp
         this.recentIndex = (this.recentIndex + 1) & 127
       }
+
       this.velocity = 0
       for (let i = 0; i < 128; i++) {
         const age = timestamp - this.recentTimes[i]
+
         if (age >= 0 && age < 99) {
           this.velocity += this.recentVectors[i] * (1 - age / 99)
         }
       }
+
       this.velocity = Math.trunc(this.velocity)
+
       return this.velocity
     }
 
@@ -178,6 +182,7 @@ export class FactoryScrollDynamics {
   animationStart = 0
   minimum = 0
   maximum = 0
+  private pageOrigin = 0
   private history: FactoryPointerHistory
 
   pitch: number
@@ -238,6 +243,34 @@ export class FactoryScrollDynamics {
     this.recordVector(0, now)
   }
 
+  beginPage(point: number, now: number) {
+    // Carry the destination across interrupted snaps, but start rendering
+    // from the visible position. Each new finger has its own momentum.
+    this.pageOrigin = this.animating
+      ? this.target
+      : Math.round(this.position / this.pitch) * this.pitch
+    this.resetHistory()
+    this.begin(point, now)
+  }
+
+  releasePage(now: number) {
+    const distance = this.pressPoint - this.point
+    const projected = distance - factoryThrowPredict(this.velocity)
+    let step = 0
+
+    if (this.dragging) {
+      this.position = this.visualPosition()
+      if (Math.abs(projected) > this.pitch / 2) {
+        step = projected > 0 ? 1 : -1
+      } else if (Math.abs(distance) >= this.pitch / 6) {
+        step = distance > 0 ? 1 : -1
+      }
+    }
+
+    this.held = false
+    this.animateTo(this.pageOrigin + step * this.pitch, now)
+  }
+
   resetHistory() {
     this.history.clear()
   }
@@ -266,8 +299,13 @@ export class FactoryScrollDynamics {
       Math.abs(this.point - this.pressPoint) >= 10
     ) {
       this.dragging = true
-      this.minimum = Math.ceil(this.position / this.pitch - 1) * this.pitch
-      this.maximum = Math.floor(this.position / this.pitch + 1) * this.pitch
+      this.minimum = this.position - this.pitch
+      this.maximum = this.position + this.pitch
+      // Earlier samples contributed to velocity, but not position. Carry
+      // their displacement into the first captured frame exactly once.
+      if (Math.abs(this.pressPoint - this.lastPoint) < 10) {
+        this.position += this.pressPoint - this.lastPoint
+      }
     }
 
     if (this.held && now - this.readAt >= this.readPeriod) {
@@ -310,7 +348,10 @@ export class FactoryScrollDynamics {
 
     // Commit the final visible displacement without adding a second momentum
     // sample. Throw history still follows the factory input-device cadence.
-    this.position = this.visualPosition()
+    if (this.dragging) {
+      this.position = this.visualPosition()
+    }
+
     this.held = false
     if (!this.dragging) {
       return this.position
@@ -353,8 +394,13 @@ export class FactoryScrollDynamics {
   }
 
   visualPosition(): number {
-    if (!this.smoothDrag || !this.held || !this.dragging) {
+    if (!this.smoothDrag || !this.held) {
       return this.position
+    }
+
+    // Give immediate visual feedback without turning tap jitter into a swipe.
+    if (!this.dragging) {
+      return this.canStart ? this.position + (this.pressPoint - this.point) : this.position
     }
 
     return Math.max(

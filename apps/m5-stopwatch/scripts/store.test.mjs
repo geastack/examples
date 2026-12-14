@@ -285,6 +285,39 @@ function rollerView(context, field) {
   return context.component('common/roller/Roller', 'Roller', { field })
 }
 
+test('lap history keeps a bounded visible window through scrolling and reset', () => {
+  const { stopwatch, setMonotonicTime } = setup()
+
+  stopwatch.enter(0)
+  setMonotonicTime(0)
+  stopwatch.right()
+
+  for (let i = 1; i <= 50; i++) {
+    setMonotonicTime(i * 1000)
+    stopwatch.left()
+  }
+
+  assert.equal(stopwatch.laps.length, 50)
+  assert.equal(stopwatch.lapLabels.split('\n').length, 6)
+  assert.equal(stopwatch.lapLabels.split('\n')[0], 'LAP 50')
+  const second = stopwatch.oddLapLabels
+  stopwatch.showLaps(304)
+  assert.equal(stopwatch.oddLapLabels, second)
+  assert.equal(stopwatch.oddLapTop, 304)
+  assert.equal(stopwatch.lapTop, 592)
+  assert.equal(stopwatch.lapLabels.split('\n')[0], 'LAP 38')
+  stopwatch.showLaps(24 + 46 * 48)
+  assert.equal(stopwatch.oddLapLabels.split('\n')[4], 'LAP 4')
+  assert.equal(stopwatch.lapTimes.split('\n')[1], 'OO:OO:O1.OO')
+  assert.equal(stopwatch.lapTimes.split('\n').length, 2)
+  stopwatch.showLaps(0)
+  assert.equal(stopwatch.lapLabels.split('\n')[0], 'LAP 50')
+  stopwatch.reset()
+  assert.equal(stopwatch.lapLabels.split('\n')[0], '')
+  assert.equal(stopwatch.lapHeight, 0)
+  assert.equal(stopwatch.emptyLabel, '-.-')
+})
+
 test('real UI store records unlimited laps and resumes without including paused time', () => {
   const { watch, stopwatch } = setup()
 
@@ -640,7 +673,7 @@ test('Simple hold fires while pressed once, never renews its entry hint, and scr
   assert.equal(watchFace.secondDot, false)
 })
 
-test('native navigation acts on short release, stopwatch on press, and Home suppresses combination releases', () => {
+test('native navigation acts on short release and Home consumes both button releases', () => {
   const context = setup()
   const { watch, setMonotonicTime, launcher, stopwatch, alarmClock } = context
 
@@ -664,8 +697,9 @@ test('native navigation acts on short release, stopwatch on press, and Home supp
   watch.screen = 'stopwatch'
   setMonotonicTime(2600)
   app.keyDown(39)
-  assert.equal(stopwatch.swState, 1)
+  assert.equal(stopwatch.swState, 0)
   app.keyDown(37)
+  assert.equal(stopwatch.swState, 0)
   app.keyDown(27)
   app.keyUp(37)
   app.keyUp(39)
@@ -678,6 +712,55 @@ test('native navigation acts on short release, stopwatch on press, and Home supp
   launcher.open()
   assert.equal(watch.screen, 'menu')
   assert.equal(launcher.menuIndex, 1)
+})
+
+test('a single button acts exactly once on release, including a held press', () => {
+  const context = setup()
+  const { watch, stopwatch, setMonotonicTime } = context
+  const app = appView(context)
+
+  watch.openApp('stopwatch')
+  setMonotonicTime(100)
+  app.keyDown(39)
+  app.keyDown(39)
+  setMonotonicTime(900)
+  watch.tick(900)
+  assert.equal(stopwatch.swState, 0)
+  app.keyUp(39)
+  app.keyUp(39)
+  assert.equal(stopwatch.swState, 1)
+  assert.equal(stopwatch.swStart, 900)
+  app.keyDown(37)
+  assert.equal(stopwatch.laps.length, 0)
+  app.keyUp(37)
+  assert.equal(stopwatch.laps.length, 1)
+  app.handleKey(39)
+  assert.equal(stopwatch.swState, 2)
+  app.handleKey(37)
+  assert.equal(stopwatch.swState, 0)
+})
+
+test('overlapping keys cancel both actions in either order even before Home fires', () => {
+  for (const first of [37, 39]) {
+    for (const release of [37, 39]) {
+      const context = setup()
+      const { watch, stopwatch } = context
+      const app = appView(context)
+
+      watch.openApp('stopwatch')
+      stopwatch.right()
+      app.keyDown(first)
+      app.keyDown(first === 37 ? 39 : 37)
+      assert.equal(stopwatch.swState, 1)
+      assert.equal(stopwatch.laps.length, 0)
+      app.keyUp(release)
+      app.keyUp(release === 37 ? 39 : 37)
+      assert.equal(stopwatch.swState, 1)
+      assert.equal(stopwatch.laps.length, 0)
+      app.handleKey(39)
+      assert.equal(stopwatch.swState, 2)
+    }
+  }
 })
 
 test('stationary alarm hold opens its dialog while pressed and scrolling cancels the hold', () => {
@@ -823,6 +906,7 @@ test('launcher opens the touched physical icon during a snap and can interrupt i
   menu.dispose()
   context.watch.home()
   const nextMenu = launcherView(context)
+
   context.launcher.go(1)
   context.frame(500)
   context.frame(700)
@@ -837,7 +921,7 @@ test('launcher opens the touched physical icon during a snap and can interrupt i
   assert.equal(nextMenu.menuX, 0)
 })
 
-test('launcher stationary hold removes fling and leaves fixed dot centers while returning to the same page', () => {
+test('launcher short drag followed by a hold removes fling and leaves fixed dot centers while returning to the same page', () => {
   const context = setup()
   const { setMonotonicTime, launcher } = context
   const menu = launcherView(context)
@@ -845,13 +929,57 @@ test('launcher stationary hold removes fling and leaves fixed dot centers while 
   setMonotonicTime(0)
   menu.pointerDown(pointer(300, 250))
   setMonotonicTime(33)
-  menu.pointerMove(pointer(200, 250))
+  menu.pointerMove(pointer(260, 250))
   context.frame(166)
   setMonotonicTime(166)
-  menu.pointerUp(pointer(200, 250))
+  menu.pointerUp(pointer(260, 250))
   context.frame(566)
   assert.equal(launcher.menuIndex, 0)
   assert.equal(menu.menuX, 0)
+})
+
+test('slow drags commit one page in either direction even after momentum expires', () => {
+  for (const direction of [-1, 1]) {
+    const context = setup()
+    const menu = launcherView(context)
+    const start = 230
+    const distance = Math.ceil(menu.scroll.pitch / 6)
+
+    context.setMonotonicTime(0)
+    menu.pointerDown(pointer(start, 210))
+    for (let step = 1; step <= distance; step++) {
+      context.setMonotonicTime(step * 20)
+      menu.pointerMove(pointer(start - direction * step, 210))
+    }
+
+    const release = distance * 20 + 150
+
+    context.frame(release)
+    context.setMonotonicTime(release)
+    assert.equal(menu.scroll.velocity, 0)
+    menu.pointerUp(pointer(start - direction * distance, 210))
+    menu.open()
+    context.frame(release + 450)
+    assert.equal(context.watch.screen, 'menu')
+    assert.equal(context.launcher.menuIndex, direction > 0 ? 1 : context.launcher.ids.length - 1)
+    assert.equal(menu.menuX, 0)
+  }
+})
+
+test('diagonal movement cancels a click even after returning to the origin, then a fresh tap works', () => {
+  const context = setup()
+  const menu = launcherView(context)
+
+  menu.pointerDown(pointer(220, 210))
+  menu.pointerMove(pointer(208, 225))
+  menu.pointerMove(pointer(220, 210))
+  menu.pointerUp(pointer(220, 210))
+  menu.open()
+  assert.equal(context.watch.screen, 'menu')
+  menu.pointerDown(pointer(220, 210))
+  menu.pointerUp(pointer(220, 210))
+  menu.open()
+  assert.equal(context.watch.screen, context.launcher.ids[0])
 })
 
 test('picker drags continuously, commits at release and settles without discrete row jumps', () => {
@@ -1323,4 +1451,75 @@ test('badge and wheel views use the exact swipe threshold and suppress duplicate
   wheel.pointerUp(pointer(233, 233))
   wheel.tap()
   assert.equal(context.luckyWheel.spinning, true)
+})
+
+test('consecutive flicks cross the wrap boundary without waiting for a snap', () => {
+  const context = setup()
+  const menu = launcherView(context)
+
+  for (const time of [0, 100, 200]) {
+    context.frame(time)
+    menu.pointerDown(pointer(145, 210))
+    context.setMonotonicTime(time + 45)
+    menu.pointerMove(pointer(245, 210))
+    menu.pointerUp(pointer(245, 210))
+  }
+
+  for (let t = 250; t <= 700; t += 16) {
+    context.frame(t)
+    assert.ok(Math.abs(menu.menuX) <= menu.scroll.pitch)
+    assert.equal(menu.menuSelectedIndex, context.launcher.menuIndex)
+  }
+
+  assert.equal(context.launcher.menuIndex, context.launcher.ids.length - 3)
+})
+
+test('press and release within one frame still show a full stroke without delaying actions', () => {
+  const context = setup()
+  const { watch, stopwatch } = context
+  const app = appView(context)
+
+  watch.openApp('stopwatch')
+  context.frame(100)
+  app.handleKey(39)
+  assert.equal(stopwatch.swState, 1)
+  app.handleKey(37)
+  assert.equal(stopwatch.laps.length, 1)
+  let peak = 0
+
+  for (let t = 116; t <= 1100; t += 16) {
+    context.frame(t)
+    peak = Math.max(peak, Math.min(stopwatch.swLeftX, -stopwatch.swRightX))
+  }
+
+  assert.ok(peak >= 6, 'both key animations must become visible')
+  assert.equal(stopwatch.swLeftX, 0)
+  assert.equal(Math.abs(stopwatch.swRightX), 0)
+  assert.equal(stopwatch.laps.length, 1)
+  assert.equal(stopwatch.swState, 1)
+})
+
+test('short press survives a late frame and the next press can hold through the return stroke', () => {
+  const context = setup()
+  const { watch, stopwatch } = context
+  const app = appView(context)
+
+  watch.openApp('stopwatch')
+  context.frame(100)
+  app.keyDown(39)
+  context.frame(116)
+  app.keyUp(39)
+  assert.equal(stopwatch.swState, 1)
+  context.frame(650)
+  assert.ok(stopwatch.swRightY >= 6)
+  assert.equal(stopwatch.swLeftY, 0)
+  context.frame(700)
+  app.keyDown(39)
+  context.frame(1500)
+  assert.equal(Math.round(stopwatch.swRightY), 8)
+  assert.equal(stopwatch.swState, 1)
+  app.keyUp(39)
+  assert.equal(stopwatch.swState, 2)
+  context.frame(2500)
+  assert.ok(Math.abs(stopwatch.swRightY) < 0.01)
 })

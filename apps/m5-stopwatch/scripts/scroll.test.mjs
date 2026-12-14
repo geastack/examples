@@ -241,3 +241,61 @@ test('Profiler fractions truncate each timestamp before computing integer LVGL e
   integer.animateTo(932, 500)
   assert.equal(fractional.update(550.1), integer.update(550))
 })
+
+test('continuous motion tracks the full displacement through capture, pauses and reversals', () => {
+  const scroll = new FactoryScrollDynamics(240, 240, 0, new FactoryPointerHistory(true), true)
+
+  scroll.teleport(480)
+  scroll.begin(120, 0)
+  for (let distance = 1; distance <= 65; distance++) {
+    scroll.move(120 - distance, distance * 40)
+    assert.equal(scroll.visualPosition(), 480 + distance)
+    assert.equal(scroll.dragging, distance >= 10)
+  }
+
+  for (let t = 2616; t <= 4800; t += 16) {
+    scroll.update(t)
+    assert.equal(scroll.held, true)
+    assert.equal(scroll.visualPosition(), 545)
+  }
+
+  scroll.move(132, 4810)
+  assert.equal(scroll.visualPosition(), 468)
+})
+
+test('tiny horizontal motion previews without committing a drag or leaving an offset', () => {
+  const scroll = new FactoryScrollDynamics(240, 240, 0, new FactoryPointerHistory(true), true)
+
+  scroll.begin(120, 0)
+  scroll.move(117, 20)
+  assert.equal(scroll.visualPosition(), 3)
+  assert.equal(scroll.dragging, false)
+  scroll.release(50)
+  assert.equal(scroll.visualPosition(), 0)
+})
+
+test('successive swipes can advance again or reverse before the previous animation settles', () => {
+  for (const sign of [-1, 1]) {
+    const scroll = new FactoryScrollDynamics(240, 240, 0, new FactoryPointerHistory(true), true)
+
+    scroll.teleport(960)
+    for (let i = 0; i < 4; i++) {
+      const now = i * 95
+
+      scroll.update(now)
+      const visible = scroll.visualPosition()
+
+      scroll.beginPage(120, now)
+      assert.equal(scroll.visualPosition(), visible)
+      const direction = i === 3 ? -sign : sign
+
+      scroll.move(120 - direction * 60, now + 40)
+      assert.equal(scroll.visualPosition(), visible + direction * 60)
+      scroll.releasePage(now + 50)
+      assert.equal(scroll.target, 960 + sign * (i === 3 ? 2 : i + 1) * 240)
+    }
+
+    scroll.update(900)
+    assert.equal(scroll.position, 960 + sign * 2 * 240)
+  }
+})

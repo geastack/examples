@@ -412,6 +412,32 @@ test('factory tone uses quantized 44.1 kHz PCM, default half gain and a 200 samp
   assert.equal(sources[1].stopped, true)
 })
 
+test('startup prepares both button waveforms before the first press', () => {
+  const audio = audioModule()
+
+  audio.exports.bootSound()
+  const count = audio.buffers.length
+
+  audio.exports.tone(1864.66, 20)
+  audio.exports.tone(2093, 20)
+  assert.equal(audio.buffers.length, count)
+  assert.deepEqual(audio.sources[0].buffer.data, audio.exports.factoryToneSamples(1864.66, 20))
+  assert.deepEqual(audio.sources[1].buffer.data, audio.exports.factoryToneSamples(2093, 20))
+})
+
+test('capture stops existing sounds and silences feedback until capture ends', async () => {
+  const audio = audioModule()
+
+  audio.exports.tone(880, 20)
+  await audio.exports.microphone(true)
+  assert.equal(audio.sources[0].stopped, true)
+  audio.exports.tone(440, 20)
+  assert.equal(audio.sources.length, 1)
+  await audio.exports.microphone(false)
+  audio.exports.tone(440, 20)
+  assert.equal(audio.sources.length, 2)
+})
+
 test('FFT capture reopens with the same worklet and retained spectrum state', async () => {
   const audio = audioModule()
 
