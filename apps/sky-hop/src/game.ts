@@ -583,7 +583,7 @@ function drawControls(input: InputState) {
     fillRect(restart.x, restart.y, restart.w, restart.h, bg)
     setAlpha(255)
     strokeRect(restart.x, restart.y, restart.w, restart.h, color(226, 247, 255))
-    drawText('RESET', restart.x + 12, restart.y + 8, fg, 1)
+    drawText('RESET', restart.x + Math.floor((restart.w - 40) / 2), restart.y + Math.floor((restart.h - 10) / 2), fg, 1)
   }
 }
 
