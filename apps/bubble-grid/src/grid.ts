@@ -79,7 +79,7 @@ const SPRING_K = 0.18 // pull back toward the limit when released past it
 const STOP_VEL = 0.004 // px/ms below which inertia is considered stopped
 
 // --- Press / tap feedback ---------------------------------------------------
-const TAP_TOL = unit * 0.03 // max finger travel still counted as a tap
+const TAP_TOL = Math.max(3, unit * 0.01) // radial dead zone in screen pixels
 const PRESS_MS = 420 // press bounce duration
 const LABEL_MS = 1400 // how long the tapped label stays up
 const LABEL_FONT_PX = 18 // must equal the .bubble-grid-label size baked in fonts.css
@@ -199,7 +199,7 @@ let dragDX = 0 // pan displacement accumulated since the last frame
 let dragDY = 0
 let downX = 0
 let downY = 0
-let moved = 0
+let panning = false
 
 // Press feedback. A tap only records WHICH circle in `wantPress`; the frame
 // loop stamps the start times, because reading the frame clock (lastFrameMs)
@@ -794,7 +794,7 @@ export function bubblePointerDown(x: number, y: number): void {
   dragDY = 0
   downX = x
   downY = y
-  moved = 0
+  panning = false
   velX = 0
   velY = 0
 }
@@ -803,18 +803,12 @@ export function bubblePointerMove(x: number, y: number): void {
   if (!dragging) return
   const dx = x - lastX
   const dy = y - lastY
+  // Keep the anchor at the press until the drag wins. The first pan then
+  // includes the entire displacement, regardless of controller sample rate.
+  if (!panning && dx * dx + dy * dy < TAP_TOL * TAP_TOL) return
+  panning = true
   lastX = x
   lastY = y
-  moved += Math.abs(dx) + Math.abs(dy)
-  // Touch slop. A tap is never perfectly still: the finger jitters a few px
-  // between touch and lift. Applying that jitter as pan shifts EVERY icon a
-  // subpixel and re-rasters the whole field -- which, landing on the same
-  // frame the tapped-name popup appears, read as the popup disturbing the
-  // background (Ice Cubes' edge changing, seams between neighbours). Absorb
-  // all travel below TAP_TOL: panning only begins once the finger clearly
-  // means to drag, so a real tap leaves the scene perfectly still and the
-  // popup is the ONLY thing that changes.
-  if (moved < TAP_TOL) return
   let usableX = dx
   let usableY = dy
   // Rubber-band resistance while dragging past the limit.
@@ -828,10 +822,17 @@ export function bubblePointerMove(x: number, y: number): void {
 
 export function bubblePointerUp(x: number, y: number): void {
   if (!dragging) return
+  if (x !== lastX || y !== lastY) bubblePointerMove(x, y)
   dragging = false
-  // A tap: the finger barely moved (a drag pans instead). Record the target;
-  // step() stamps the press/label start on the next frame.
-  if (moved < TAP_TOL) {
+  if (panning) {
+    // A move and lift can arrive between two frames. Use that final motion
+    // for the fling instead of keeping a stale velocity from before a turn.
+    if (dragDX !== 0 || dragDY !== 0) {
+      const dt = Math.max(VEL_DT_FLOOR, frameMs)
+      velX = Math.max(-VEL_MAX, Math.min(VEL_MAX, dragDX / dt))
+      velY = Math.max(-VEL_MAX, Math.min(VEL_MAX, dragDY / dt))
+    }
+  } else {
     const i = hitTest(downX, downY)
     if (i >= 0) {
       wantPress = i
