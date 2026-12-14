@@ -7,8 +7,8 @@
   },
   "dependencies": {
     "@geajs/core": "^1.5.1",
-    "@geastack/apple": "^0.2.32",
-    "@geastack/core": "^0.1.70"
+    "@geastack/apple": "^0.2.47",
+    "@geastack/core": "^0.1.96"
   },
   "devDependencies": {
     "@babel/parser": "latest",

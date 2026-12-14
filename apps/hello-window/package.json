@@ -4,10 +4,10 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@geastack/core": "^0.1.70"
+    "@geastack/core": "^0.1.96"
   },
   "devDependencies": {
-    "@geastack/apple": "^0.2.35"
+    "@geastack/apple": "^0.2.47"
   },
   "gea": {
     "id": "hello-window",
