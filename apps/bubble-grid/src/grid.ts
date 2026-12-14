@@ -1,4 +1,4 @@
-import { Display, Profiler, loadAssetImage } from '@geastack/core'
+import { Display, loadAssetImage } from '@geastack/core'
 import type { GeaCanvasElement, GeaEmbeddedImage } from '@geastack/core'
 
 // A watchOS-style honeycomb of circles you can pan around. Everything is
@@ -32,7 +32,6 @@ const INNER_HALF_H = H / 2 - CORNER_RADIUS
 // so the fisheye targets a boundary pulled IN by this many px. Circles stay this
 // far short of the absolute framebuffer edge instead of being drawn tangent to it
 // (which spilled into the panel edge). Tune to taste.
-const PAN_MARGIN = 50 // px of overscroll past the grid's own bounding box
 const EDGE_INSET = 6
 const EDGE_FISHEYE = true
 
@@ -70,8 +69,9 @@ const _ci = new Int32Array(9)
 // dividing so a tiny frame interval (the sim can run at 200+fps) can't spike
 // the estimate, and the result is capped so a flick can't fling the cluster
 // far past the rubber-band faster than the spring recovers.
+const DRAG_GAIN = 1 // grid pixels per finger pixel after the tap threshold
 const INERTIA_DAMP = 0.94 // velocity retained per ~16ms after release
-const VELOCITY_SMOOTH = 0.6 // EMA on the dragging velocity estimate
+const FLICK_WINDOW = 48 // ms of recent movement used to estimate release speed
 const VEL_DT_FLOOR = 6 // ms; min interval used in the velocity divisor
 const VEL_MAX = unit * 0.012 // px/ms; cap on release fling speed
 const RUBBER = 0.55 // drag resistance once past the pan limit
@@ -103,7 +103,6 @@ const scalarBatchX = new Uint16Array(COUNT)
 const scalarBatchY = new Uint16Array(COUNT)
 const scalarBatchColor: Rgb565[] = new Array(COUNT)
 function setHsvColor(i: number, h: number, s: number, v: number): void {
-  _dbgHsv++
   const c = v * s
   const hp = (((h % 360) + 360) % 360) / 60
   const x = c * (1 - Math.abs((hp % 2) - 1))
@@ -189,13 +188,14 @@ let velY = 0
 let maxPanX = 0
 let maxPanY = 0
 
-// Drag tracking. Velocity is measured per-frame (displacement this frame ÷
-// frame dt) so we never need per-event timestamps, which the runtime's Event
-// type doesn't expose.
+// Keep recent displacement and elapsed time together. Render frames can
+// contain several pointer samples or none at all.
 let dragging = false
 let lastX = 0
 let lastY = 0
-let dragDX = 0 // pan displacement accumulated since the last frame
+let lastMoveMs = 0
+let motionMs = 0
+let dragDX = 0
 let dragDY = 0
 let downX = 0
 let downY = 0
@@ -222,29 +222,6 @@ let clockMs = 0 // synthetic monotonic clock driving all animation
 let prevRaf = 0 // last requestAnimationFrame timestamp
 let prevWall = 0 // last Date.now() reading
 
-// === DEBUG: per-second call counts (find redundant recompute). Logged + reset
-// every 60 frames from step(). Expected at 30 balls / 60fps: fisheye≈1800/s,
-// fill≈1800/s, step=draw≈60/s, build/hsv=0/s after init. Anything else is redundant.
-let _dbgFrames = 0
-let _dbgFisheye = 0
-let _dbgFast = 0
-let _dbgEdge = 0
-let _dbgShrink = 0
-let _dbgFill = 0
-let _dbgIcon = 0
-let _tPresent = 0
-let _dbgStep = 0
-let _dbgDraw = 0
-let _dbgHitTest = 0
-let _dbgBuild = 0
-let _dbgHsv = 0
-let _dbgPressBump = 0
-let _dbgApplyPan = 0
-// Section timers (microseconds, summed over the 60-frame window) to attribute cb.
-let _tStep = 0
-let _tClear = 0
-let _tLoop = 0
-let _tText = 0
 let fps = 0
 let frameMs = FALLBACK_DT
 // The live fps/frameMs above update every frame (smooth EMA). The DISPLAYED
@@ -275,7 +252,6 @@ let ctx: Canvas2DContext
 // Build the honeycomb: generate a hex lattice, keep the 20 nodes nearest the
 // centre (gives a round watchOS-style blob), then recentre on the centroid.
 function buildLayout(): void {
-  _dbgBuild++
   const cax = new Float64Array(81)
   const cay = new Float64Array(81)
   const cad = new Float64Array(81)
@@ -326,16 +302,10 @@ function buildLayout(): void {
     if (Math.abs(baseX[i]) > extentX) extentX = Math.abs(baseX[i])
     if (Math.abs(baseY[i]) > extentY) extentY = Math.abs(baseY[i])
   }
-  // Pan range: let any circle be dragged all the way to the centre (plus a
-  // little slack) so the grid feels free to move instead of pinning early.
-  // Pan travel = however far the grid overflows the panel, plus a small
-  // overscroll. The old limit (half the grid's own width) let you drag until
-  // the far column reached screen centre, i.e. most of the icons off-display.
-  // Clamp to the grid BOX instead: you can reach the far edge and PAN_MARGIN
-  // beyond it, and no further. A grid narrower than the panel gets only the
-  // margin, so it can wobble but never wander off.
-  maxPanX = Math.max(0, extentX + BASE_RADIUS - W / 2) + PAN_MARGIN
-  maxPanY = Math.max(0, extentY + BASE_RADIUS - H / 2) + PAN_MARGIN
+  // Let the outermost icon reach the centre before applying resistance.
+  // Subtracting half the viewport made short flicks hit the spring early.
+  maxPanX = extentX
+  maxPanY = extentY
   // Pre-round the geometry constants to int for the fisheye's integer hot path.
   _ci[0] = CX
   _ci[1] = CY
@@ -350,7 +320,6 @@ function buildLayout(): void {
 
 // Press bounce: overshoot up then settle back to 1.0 over PRESS_MS.
 function pressBump(index: int): number {
-  _dbgPressBump++
   if (index !== pressIndex) return 1
   const t = (clockMs - pressStartMs) / PRESS_MS
   if (t >= 1) return 1
@@ -360,56 +329,16 @@ function pressBump(index: int): number {
   return 1 - dip + wobble
 }
 
-function applyPanLimits(): void {
-  _dbgApplyPan++
-  if (panX > maxPanX) panX = maxPanX
-  else if (panX < -maxPanX) panX = -maxPanX
-  if (panY > maxPanY) panY = maxPanY
-  else if (panY < -maxPanY) panY = -maxPanY
+function applyPanLimits(margin: number): void {
+  const xLimit = maxPanX + margin
+  const yLimit = maxPanY + margin
+  if (panX > xLimit) panX = xLimit
+  else if (panX < -xLimit) panX = -xLimit
+  if (panY > yLimit) panY = yLimit
+  else if (panY < -yLimit) panY = -yLimit
 }
 
-// Temporary measurement harness: drive a deterministic pan so circle mode and
-// icon mode are compared under IDENTICAL motion. A static scene diffs clean and
-// flushes almost nothing, which hides the entire rasterise+DMA cost that the
-// panning case actually pays. Set to false for normal interactive use.
-const AUTO_PAN = false
-
 function step(rafTs: number): void {
-  _dbgStep++
-  _dbgFrames++
-  if (AUTO_PAN) {
-    const t = rafTs * 0.001
-    panX = Math.sin(t * 0.9) * (maxPanX * 0.85)
-    panY = Math.cos(t * 0.7) * (maxPanY * 0.85)
-  }
-  if (_dbgFrames >= 60) {
-    console.log(
-      'BGDBG f=' + _dbgFrames + ' fisheye=' + _dbgFisheye + ' fast=' + _dbgFast + ' edge=' + _dbgEdge +
-        ' shrink=' + _dbgShrink + ' fill=' + _dbgFill + ' icon=' + _dbgIcon + ' draw=' + _dbgDraw + ' hit=' + _dbgHitTest +
-        ' build=' + _dbgBuild + ' hsv=' + _dbgHsv + ' pressBump=' + _dbgPressBump + ' applyPan=' + _dbgApplyPan +
-        ' | us/60f step=' + Math.round(_tStep) + ' clear=' + Math.round(_tClear) + ' loop=' + Math.round(_tLoop) +
-        ' text=' + Math.round(_tText) + ' present=' + Math.round(_tPresent)
-    )
-    _dbgFrames = 0
-    _dbgFisheye = 0
-    _dbgFast = 0
-    _dbgEdge = 0
-    _dbgShrink = 0
-    _dbgFill = 0
-    _dbgIcon = 0
-    _dbgStep = 0
-    _dbgDraw = 0
-    _dbgHitTest = 0
-    _dbgBuild = 0
-    _dbgHsv = 0
-    _dbgPressBump = 0
-    _dbgApplyPan = 0
-    _tStep = 0
-    _tClear = 0
-    _tLoop = 0
-    _tText = 0
-    _tPresent = 0
-  }
   // Pick whichever clock actually advanced this frame: the rAF timestamp
   // (real on device), else Date.now() (real on the WASM sim), else a fixed
   // step. Either way the animation clock keeps moving.
@@ -432,19 +361,7 @@ function step(rafTs: number): void {
     wantPress = -1
   }
 
-  if (dragging) {
-    // Velocity in px/ms = displacement this frame ÷ (floored) frame interval,
-    // smoothed, then capped so a fast flick stays recoverable.
-    const invVdt = 1 / Math.max(VEL_DT_FLOOR, dt) // one reciprocal, not two divides
-    velX += (dragDX * invVdt - velX) * VELOCITY_SMOOTH
-    velY += (dragDY * invVdt - velY) * VELOCITY_SMOOTH
-    if (velX > VEL_MAX) velX = VEL_MAX
-    else if (velX < -VEL_MAX) velX = -VEL_MAX
-    if (velY > VEL_MAX) velY = VEL_MAX
-    else if (velY < -VEL_MAX) velY = -VEL_MAX
-    dragDX = 0
-    dragDY = 0
-  } else {
+  if (!dragging) {
     // Inertia glide. velX/velY are px/ms, so advance by dt.
     panX += velX * dt
     panY += velY * dt
@@ -458,6 +375,8 @@ function step(rafTs: number): void {
     else if (panX < -maxPanX) panX += (-maxPanX - panX) * SPRING_K
     if (panY > maxPanY) panY += (maxPanY - panY) * SPRING_K
     else if (panY < -maxPanY) panY += (-maxPanY - panY) * SPRING_K
+    // With the wider pan range, keep the last icons visible on extreme flings.
+    applyPanLimits(unit * 0.35)
   }
 
   // NOTE: do NOT force a whole-screen flush while panning. The dirty-rect diff already
@@ -500,7 +419,6 @@ function step(rafTs: number): void {
 let fishVisible = true
 
 function computeFisheye(i: int): void {
-  _dbgFisheye++
   // INTEGER hot path. Positions and geometry are pre-rounded to int (baseScreenX/Y, _panI,
   // _ci), so the interior test + the translate that most circles take run on the S3's
   // hardware integer ALU instead of software-emulated double. rawX/rawY = screen position;
@@ -530,7 +448,6 @@ function computeFisheye(i: int): void {
   // edge bands at FULL reach; corners use the diagonal-safe box (_ci[5]). Pure integer.
   const interior = qx <= 0 || qy <= 0 ? qx <= nsr && qy <= nsr : qx <= _ci[5] && qy <= _ci[5]
   if (interior) {
-    _dbgFast++
     fishVisible = true
     fishR = _ci[6]
     fishX = rawX
@@ -543,7 +460,6 @@ function computeFisheye(i: int): void {
     fishVisible = false
     return
   }
-  _dbgEdge++
   fishVisible = true
   const ox = qx > 0 ? qx : 0
   const oy = qy > 0 ? qy : 0
@@ -564,7 +480,6 @@ function computeFisheye(i: int): void {
     fishY = rawY
     return
   }
-  _dbgShrink++
   const half = (e + BASE_RADIUS) / 2
   const rad = half <= 0 ? 0 : half < BASE_RADIUS ? half : BASE_RADIUS
   fishR = rad
@@ -592,7 +507,6 @@ function computeFisheye(i: int): void {
 }
 
 function draw(): void {
-  _dbgDraw++
   // beginBatch/endBatch MUST wrap every frame's canvas drawing — without it the
   // runtime never re-records the draw commands and just replays the first
   // frame's cached display list, so the panel freezes even though the app keeps
@@ -600,10 +514,7 @@ function draw(): void {
   ctx.beginBatch()
   // One base clear resets the previous frame and keeps the command stream in
   // the Tab5 presenter's fast clear+circles shape.
-  const _t0 = Profiler.nowUs()
   ctx.clear()
-  const _t1 = Profiler.nowUs()
-  _tClear += _t1 - _t0
 
   // Compute each circle's fisheye radius + on-screen centre against the panel's
   // ROUNDED-RECTANGLE boundary (the AMOLED clips its corners at CORNER_RADIUS).
@@ -648,7 +559,6 @@ function draw(): void {
         // of their neighbours. Masking to the circle in the blit fixes it
         // without an alpha plane, and touches ~21% fewer pixels.
         const d = ri * 2 + 1
-        _dbgIcon++
         ctx.drawImageCircle(iconImages[i], Math.round(fishX) - ri, Math.round(fishY) - ri, d, d)
         continue
       }
@@ -667,7 +577,6 @@ function draw(): void {
     }
   }
   if (batchCount > 0) {
-    _dbgFill += batchCount
     ctx.fillCirclesRgb565(batchX, batchY, fullRadius, batchColor, batchCount)
   }
   // The edge-shrunk circles almost always have DISTINCT radii, so grouping them
@@ -682,21 +591,15 @@ function draw(): void {
     scalarBatchX[0] = scalarX[i]
     scalarBatchY[0] = scalarY[i]
     scalarBatchColor[0] = scalarColor[i]
-    _dbgFill++
     ctx.fillCirclesRgb565(scalarBatchX, scalarBatchY, radius, scalarBatchColor, 1)
   }
 
-  const _t2 = Profiler.nowUs()
-  _tLoop += _t2 - _t1
   drawLabel()
   if (showFpsOverlay) drawFps()
-  _tText += Profiler.nowUs() - _t2
   // endBatch is where the frame is actually RASTERIZED and DMA'd to the panel.
   // The loop above only records display commands, so an image's real blit cost
   // shows up here and nowhere else.
-  const _t3 = Profiler.nowUs()
   ctx.endBatch()
-  _tPresent += Profiler.nowUs() - _t3
 }
 
 function drawLabel(): void {
@@ -745,7 +648,6 @@ function drawFps(): void {
 }
 
 function hitTest(px: number, py: number): number {
-  _dbgHitTest++
   // Bubbles never overlap (hex pitch > diameter), so at most one contains the
   // point. Recompute each circle's fisheye centre/radius (computeFisheye sets
   // fishX/fishY/fishR) — this runs only on a tap, so it costs nothing per frame
@@ -780,14 +682,14 @@ export function initBubbleGrid(canvas: GeaCanvasElement): void {
 
 export function bubbleFrame(_nowMs: number): void {
   // Always draw: the display must update continuously (live FPS, visible pan).
-  const _ts = Profiler.nowUs()
   step(_nowMs)
-  _tStep += Profiler.nowUs() - _ts
   draw()
 }
 
-export function bubblePointerDown(x: number, y: number): void {
+export function bubblePointerDown(x: number, y: number, stamp: number): void {
   dragging = true
+  lastMoveMs = stamp
+  motionMs = 0
   lastX = x
   lastY = y
   dragDX = 0
@@ -799,7 +701,7 @@ export function bubblePointerDown(x: number, y: number): void {
   velY = 0
 }
 
-export function bubblePointerMove(x: number, y: number): void {
+export function bubblePointerMove(x: number, y: number, stamp: number): void {
   if (!dragging) return
   const dx = x - lastX
   const dy = y - lastY
@@ -809,29 +711,38 @@ export function bubblePointerMove(x: number, y: number): void {
   panning = true
   lastX = x
   lastY = y
-  let usableX = dx
-  let usableY = dy
+  let usableX = dx * DRAG_GAIN
+  let usableY = dy * DRAG_GAIN
   // Rubber-band resistance while dragging past the limit.
-  if ((panX > maxPanX && dx > 0) || (panX < -maxPanX && dx < 0)) usableX = dx * RUBBER
-  if ((panY > maxPanY && dy > 0) || (panY < -maxPanY && dy < 0)) usableY = dy * RUBBER
+  if ((panX > maxPanX && dx > 0) || (panX < -maxPanX && dx < 0)) usableX *= RUBBER
+  if ((panY > maxPanY && dy > 0) || (panY < -maxPanY && dy < 0)) usableY *= RUBBER
   panX += usableX
   panY += usableY
-  dragDX += usableX
-  dragDY += usableY
+  applyPanLimits(BASE_RADIUS)
+  const now = stamp
+  const elapsed = Math.max(0, now - lastMoveMs)
+  lastMoveMs = now
+  // Coalesced callbacks can share a timestamp. Accumulate their distance
+  // without inventing a separate frame interval for each one.
+  let keep = Math.max(0, 1 - elapsed / FLICK_WINDOW)
+  if (dragDX * usableX + dragDY * usableY < 0) keep = 0
+  motionMs = motionMs * keep + Math.min(elapsed, FLICK_WINDOW)
+  dragDX = dragDX * keep + usableX
+  dragDY = dragDY * keep + usableY
 }
 
-export function bubblePointerUp(x: number, y: number): void {
+export function bubblePointerUp(x: number, y: number, stamp: number): void {
   if (!dragging) return
-  if (x !== lastX || y !== lastY) bubblePointerMove(x, y)
+  if (x !== lastX || y !== lastY) bubblePointerMove(x, y, stamp)
   dragging = false
   if (panning) {
-    // A move and lift can arrive between two frames. Use that final motion
-    // for the fling instead of keeping a stale velocity from before a turn.
-    if (dragDX !== 0 || dragDY !== 0) {
-      const dt = Math.max(VEL_DT_FLOOR, frameMs)
-      velX = Math.max(-VEL_MAX, Math.min(VEL_MAX, dragDX / dt))
-      velY = Math.max(-VEL_MAX, Math.min(VEL_MAX, dragDY / dt))
-    }
+    // Allow one or two controller reports for lift. A deliberate hold
+    // should stop the grid even if the display was busy during the pause.
+    const idle = Math.max(0, stamp - lastMoveMs)
+    const weight = Math.max(0, Math.min(1, 2 - idle / FLICK_WINDOW))
+    const speed = weight / Math.max(VEL_DT_FLOOR, motionMs)
+    velX = Math.max(-VEL_MAX, Math.min(VEL_MAX, dragDX * speed))
+    velY = Math.max(-VEL_MAX, Math.min(VEL_MAX, dragDY * speed))
   } else {
     const i = hitTest(downX, downY)
     if (i >= 0) {

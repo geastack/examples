@@ -31,9 +31,9 @@ class App extends Component<GeaCanvasElement> {
         width={W}
         height={H}
         style={{ width: W, height: H }}
-        onTouchStart={e => bubblePointerDown(e.clientX, e.clientY)}
-        onTouchMove={e => bubblePointerMove(e.clientX, e.clientY)}
-        onTouchEnd={e => bubblePointerUp(e.clientX, e.clientY)}
+        onTouchStart={e => bubblePointerDown(e.clientX, e.clientY, e.timeStamp)}
+        onTouchMove={e => bubblePointerMove(e.clientX, e.clientY, e.timeStamp)}
+        onTouchEnd={e => bubblePointerUp(e.clientX, e.clientY, e.timeStamp)}
       />
     )
   }
