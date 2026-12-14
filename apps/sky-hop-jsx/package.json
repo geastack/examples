@@ -26,6 +26,7 @@
     "targets": {
       "web": true,
       "esp32": true,
+      "rp2350": true,
       "geaos": true
     },
     "icons": {

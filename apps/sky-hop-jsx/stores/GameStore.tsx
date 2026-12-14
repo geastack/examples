@@ -29,7 +29,9 @@ export class GameStore extends Store {
   playerVy = 0.0
   playerFacing = 1
   onGround = 0
-  prevJumpDown = 0
+  jumpQueued = 0
+  jumpDirection = 0
+  simulationMs = 0.0
   walkFrame = 0.0
   hurtCooldownMs = 0.0
   coyoteMs = 0.0
@@ -46,6 +48,7 @@ export class GameStore extends Store {
   pressLeft = 0
   pressRight = 0
   pressJump = 0
+  jumpKey = 0
 
   lastTimestampMs = 0.0
 
@@ -171,7 +174,9 @@ export class GameStore extends Store {
     this.playerVy = 0
     this.playerFacing = 1
     this.onGround = 0
-    this.prevJumpDown = 0
+    this.jumpQueued = 0
+    this.jumpDirection = 0
+    this.simulationMs = 0
     this.walkFrame = 0
     this.walkCycle = 0
     this.blink = 0
@@ -340,23 +345,52 @@ export class GameStore extends Store {
   buttonLeftUp() { this.pressLeft = 0 }
   buttonRightDown() { this.pressRight = 1 }
   buttonRightUp() { this.pressRight = 0 }
-  buttonJumpDown() { this.pressJump = 1 }
+  keyDown(code: number) {
+    if (this.jumpKey || (code !== 13 && code !== 32 && code !== 37 && code !== 39)) return
+    this.jumpKey = code
+    this.queueJump()
+  }
+  keyUp(code: number) {
+    if (this.jumpKey === code) this.jumpKey = 0
+  }
+  queueJump() {
+    this.jumpQueued = 1
+    this.jumpDirection = this.pressRight - this.pressLeft
+  }
+  buttonJumpDown() {
+    if (!this.pressJump) this.queueJump()
+    this.pressJump = 1
+  }
   buttonJumpUp() { this.pressJump = 0 }
-  buttonRestart() { this.restart() }
+  buttonRestart() {
+    this.pressLeft = 0
+    this.pressRight = 0
+    this.pressJump = 0
+    this.jumpKey = 0
+    this.restart()
+  }
 
   tick(timestampMs: number) {
     let deltaMs = this.lastTimestampMs === 0 ? 0 : timestampMs - this.lastTimestampMs
     this.lastTimestampMs = timestampMs
-    if (deltaMs > 42) deltaMs = 42
+    // Keep friction, collision checks and jump height at the same cadence
+    // even when a display frame takes several simulation steps.
+    if (deltaMs > 100) deltaMs = 100
     if (deltaMs < 0) deltaMs = 0
+    this.simulationMs = this.simulationMs + deltaMs
+    while (this.simulationMs >= 16) {
+      this.simulationMs = this.simulationMs - 16
+      this.step(16)
+    }
+    this.updateCamera()
+    this.updatePlayerRenderState()
+  }
 
+  step(deltaMs: number) {
     if (this.hurtCooldownMs > 0) this.hurtCooldownMs = this.hurtCooldownMs - deltaMs
     this.blink = this.hurtCooldownMs > 0 && Math.floor(this.hurtCooldownMs / 90) % 2 === 0 ? 1 : 0
 
-    if (this.won) {
-      this.updateCamera()
-      return
-    }
+    if (this.won) return
 
     const direction = this.pressRight - this.pressLeft
     if (direction !== 0) {
@@ -373,15 +407,16 @@ export class GameStore extends Store {
     else if (this.coyoteMs > 0) this.coyoteMs = this.coyoteMs - deltaMs
     if (this.coyoteMs < 0) this.coyoteMs = 0
 
-    if (this.pressJump && !this.prevJumpDown) this.jumpBufferMs = JUMP_BUFFER_MS
+    if (this.jumpQueued) this.jumpBufferMs = JUMP_BUFFER_MS
     else if (this.jumpBufferMs > 0) this.jumpBufferMs = this.jumpBufferMs - deltaMs
     if (this.jumpBufferMs < 0) this.jumpBufferMs = 0
-    this.prevJumpDown = this.pressJump
+    this.jumpQueued = 0
 
     if (this.jumpBufferMs > 0 && this.coyoteMs > 0) {
       this.playerVy = JUMP_VELOCITY
-      if (direction > 0 && this.playerVx < JUMP_SIDE_BOOST) this.playerVx = JUMP_SIDE_BOOST
-      if (direction < 0 && this.playerVx > -JUMP_SIDE_BOOST) this.playerVx = -JUMP_SIDE_BOOST
+      const launch = direction !== 0 ? direction : this.jumpDirection
+      if (launch > 0 && this.playerVx < JUMP_SIDE_BOOST) this.playerVx = JUMP_SIDE_BOOST
+      if (launch < 0 && this.playerVx > -JUMP_SIDE_BOOST) this.playerVx = -JUMP_SIDE_BOOST
       this.onGround = 0
       this.coyoteMs = 0
       this.jumpBufferMs = 0
@@ -403,8 +438,6 @@ export class GameStore extends Store {
     this.collectCoins()
     this.touchEnemies()
     this.checkGoal()
-    this.updateCamera()
-    this.updatePlayerRenderState()
   }
 }
 

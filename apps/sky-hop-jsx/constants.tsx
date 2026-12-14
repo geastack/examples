@@ -1,5 +1,8 @@
 export const DISPLAY_W = Math.max(1, Math.floor(window.innerWidth))
 export const DISPLAY_H = Math.max(1, Math.floor(window.innerHeight))
+// A square viewport may be clipped to a circle. Keep the controls inside
+// its inscribed area and leave the floor visible below them.
+export const INSET_CONTROLS = DISPLAY_W === DISPLAY_H && DISPLAY_W >= 420
 const CONTROL_PANEL_H = 112
 const PORTRAIT_STAGE_RATIO = 4 / 3
 
