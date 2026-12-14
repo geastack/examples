@@ -15,13 +15,13 @@
   },
   "devDependencies": {
     "@geastack/cli": "^0.1.149",
-    "@geastack/compiler": "^1.0.96",
-    "@geastack/geatsc-plugin-gea": "^0.1.42",
-    "@geastack/targets": "^0.2.25",
+    "@geastack/compiler": "^1.0.98",
+    "@geastack/geatsc-plugin-gea": "^0.1.43",
+    "@geastack/targets": "^0.2.26",
     "typescript": "~5.9.3"
   },
   "dependencies": {
-    "@geastack/core": "^0.1.95",
+    "@geastack/core": "^0.1.96",
     "@geastack/host": "^0.1.43"
   }
 }
