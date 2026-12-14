@@ -13,8 +13,8 @@ export class App extends Component {
         <Background />
         <World />
         <Hud />
-        <Controls />
         <WonOverlay />
+        <Controls />
       </div>
     )
   }
