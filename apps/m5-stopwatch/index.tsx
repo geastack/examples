@@ -20,6 +20,7 @@ system.screen = 'boot'
 mount(App)
 let booted = false
 let initialized = false
+let cacheText = true
 
 requestAnimationFrame(function loop(timestamp: int) {
   if (!booted) {
@@ -43,6 +44,15 @@ requestAnimationFrame(function loop(timestamp: int) {
   }
 
   system.tick(timestamp)
+
+  // Each time reading would build a new full-string sprite for one frame.
+  // Use clipped glyphs for this screen, keeping static labels cached elsewhere.
+  const nextCacheText = system.screen !== 'stopwatch'
+
+  if (cacheText !== nextCacheText) {
+    cacheText = nextCacheText
+    Display.setTextRasterCache(cacheText)
+  }
 
   drawGraphic()
   requestAnimationFrame(loop)

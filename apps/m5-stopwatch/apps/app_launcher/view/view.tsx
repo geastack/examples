@@ -36,7 +36,12 @@ export class Launcher extends ReactiveComponent {
     launcher.select(page)
     // Preserve the three physical icon identities throughout a gesture/snap.
     // Midpoint selection changes the title/dot, not the moving image sources.
-    if (!this.scroll.held && !this.scroll.animating) {
+    // A chain of flicks can travel beyond the three mounted icons.
+    // Recenter only after crossing a whole pitch, keeping the visible icon.
+    if (
+      Math.abs(position - this.iconPage * 466) >= 466 ||
+      (!this.scroll.held && !this.scroll.animating)
+    ) {
       this.iconPage = page
     }
 
@@ -97,7 +102,7 @@ export class Launcher extends ReactiveComponent {
     this.touchY = event.clientY
     this.held = true
     this.suppressClick = false
-    this.scroll.begin(event.clientX, Profiler.nowUs() / 1000)
+    this.scroll.beginPage(event.clientX, Profiler.nowUs() / 1000)
     this.iconPage = Math.floor((this.scroll.position + 233) / 466)
     this.syncScroll()
   }
@@ -110,6 +115,12 @@ export class Launcher extends ReactiveComponent {
 
     const dx = event.clientX - this.touchX
     const dy = event.clientY - this.touchY
+
+    // A diagonal drag may never lock horizontally. Once it crosses the
+    // movement threshold it must not activate the icon on release.
+    if (Math.max(Math.abs(dx), Math.abs(dy)) >= 10) {
+      this.suppressClick = true
+    }
 
     this.scroll.move(event.clientX, Profiler.nowUs() / 1000, Math.abs(dx) > Math.abs(dy))
     this.syncScroll()
@@ -126,9 +137,9 @@ export class Launcher extends ReactiveComponent {
     const dx = event.clientX - this.touchX
     const dy = event.clientY - this.touchY
 
-    this.scroll.release(Profiler.nowUs() / 1000)
+    this.scroll.releasePage(Profiler.nowUs() / 1000)
     this.syncScroll()
-    this.suppressClick = dragged
+    this.suppressClick = this.suppressClick || dragged || Math.max(Math.abs(dx), Math.abs(dy)) >= 10
     if (this.touchY <= 20 && dy > 50 && dy > Math.abs(dx)) {
       system.showBattery(6000)
       this.suppressClick = true

@@ -25,15 +25,29 @@ export class StopWatch extends Component {
         <div class="sw-info">
           <span class="elapsed">{stopwatch.elapsed}</span>
           <div class="divider" />
-          <div class="laps">
-            {stopwatch.laps.map((lap) => (
-              <div key={lap.id} class="lap">
-                <span>LAP {lap.id}</span>
-                <span>{lap.text}</span>
-              </div>
-            ))}
-            {stopwatch.laps.length === 0 && <span class="no-laps">-.-</span>}
-          </div>
+          <virtual-list
+            class="laps"
+            momentum="true"
+            content-height={stopwatch.lapHeight + 98}
+            id="lap-history"
+            onScroll={() =>
+              stopwatch.showLaps(document.getElementById('lap-history')?.scrollTop ?? 0)
+            }
+          >
+            <span class="lap-label" style={{ top: stopwatch.lapTop }}>
+              {stopwatch.lapLabels}
+            </span>
+            <span class="lap-time" style={{ top: stopwatch.lapTop }}>
+              {stopwatch.lapTimes}
+            </span>
+            <span class="lap-label" style={{ top: stopwatch.oddLapTop }}>
+              {stopwatch.oddLapLabels}
+            </span>
+            <span class="lap-time" style={{ top: stopwatch.oddLapTop }}>
+              {stopwatch.oddLapTimes}
+            </span>
+            <span class="no-laps">{stopwatch.emptyLabel}</span>
+          </virtual-list>
         </div>
       </div>
     )

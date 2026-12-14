@@ -7,6 +7,7 @@ import ts from 'typescript'
 function startup(screen) {
   const events = []
   const frames = []
+  const textCache = []
   const store = {
     screen: '',
     init() {
@@ -26,7 +27,9 @@ function startup(screen) {
           assert.equal(value, 60)
         },
         setVSync() {},
-        setTextRasterCache() {},
+        setTextRasterCache(enabled) {
+          textCache.push(enabled)
+        },
         setFlushConfig() {},
       },
       mount() {
@@ -56,8 +59,21 @@ function startup(screen) {
     requestAnimationFrame: (callback) => frames.push(callback),
   })
 
-  return { store, events, frames }
+  return { store, events, frames, textCache }
 }
+
+test('changing timer text bypasses the sprite cache only while its screen is visible', () => {
+  const { store, frames, textCache } = startup('menu')
+
+  frames.shift()(0)
+  frames.shift()(16)
+  store.screen = 'stopwatch'
+  frames.shift()(32)
+  frames.shift()(48)
+  store.screen = 'menu'
+  frames.shift()(64)
+  assert.deepEqual(textCache, [true, false, true])
+})
 
 test('startup presents factory artwork for an app frame after settings load and before guide/menu', () => {
   for (const route of ['guide', 'menu']) {

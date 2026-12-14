@@ -34,6 +34,7 @@ export class App extends Component {
   keyAAt = -1
   keyBAt = -1
   ignoredKeyUps = 0
+  private keyScreen = ''
   private batteryPull = new TouchGesture()
 
   keyDown(code: number): void {
@@ -60,6 +61,14 @@ export class App extends Component {
       this.keyAAt = timestamp
     } else {
       this.keyBAt = timestamp
+    }
+
+    // Home is reported only after both keys have been held for 500 ms.
+    // Once they overlap, neither release is a single-button action.
+    if (this.keyAAt >= 0 && this.keyBAt >= 0) {
+      this.ignoredKeyUps = 3
+    } else {
+      this.keyScreen = system.navigationBlocked ? '' : system.screen
     }
 
     system.feedback(code === 37 ? 1864.66 : 2093)
@@ -96,7 +105,17 @@ export class App extends Component {
       return
     }
 
-    if (pressedAt < 0 || system.navigationBlocked || system.screen === 'stopwatch') {
+    if (pressedAt < 0 || system.navigationBlocked || system.screen !== this.keyScreen) {
+      return
+    }
+
+    if (system.screen === 'stopwatch') {
+      if (code === 37) {
+        stopwatch.left()
+      } else {
+        stopwatch.right()
+      }
+
       return
     }
 

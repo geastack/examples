@@ -43,9 +43,12 @@
 .elapsed {
   position: absolute;
   top: 26px;
-  left: 6px;
-  width: 454px;
-  text-align: center;
+  /* Maple advances each of the eleven characters by 29px. A stable pen
+     origin lets the renderer repaint only the changed digits. */
+  left: 73px;
+  width: 393px;
+  white-space: nowrap;
+  text-align: left;
   color: #d8f2ff;
   font-family: Maple;
   font-size: 48px;
@@ -68,25 +71,33 @@
   width: 466px;
   height: 214px;
   overflow: scroll;
-  padding: 24px 64px 74px;
+  /* Keep the panel's rounded corners out of the scrolling pixels. */
   background: #41484b;
-  border-radius: 60px;
 }
-.lap {
-  height: 48px;
-  width: 338px;
-  display: flex;
-  justify-content: space-between;
+.lap-label,
+.lap-time {
+  position: absolute;
+  height: 288px;
+  white-space: pre-line;
   font-family: Maple;
   font-size: 28px;
-  line-height: 33px;
+  line-height: 48px;
   --gea-font-charset: '0123456789OLAP:.-';
   color: #d8f2ff;
 }
+.lap-label {
+  left: 64px;
+  width: 128px;
+}
+.lap-time {
+  right: 64px;
+  width: 210px;
+  text-align: right;
+}
 .no-laps {
   position: absolute;
-  top: 42px;
-  left: 0;
+  top: 66px;
+  left: 64px;
   width: 338px;
   text-align: center;
   line-height: 33px;

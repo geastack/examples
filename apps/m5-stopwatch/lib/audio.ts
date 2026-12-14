@@ -3,10 +3,13 @@ import type {
   AudioWorkletNode,
   MediaStreamAudioSourceNode,
   AudioBufferSourceNode,
+  AudioBuffer,
 } from '@geastack/core'
 import bootSoundUrl from '../assets/boot-sfx.wav'
 
 const audioContext = new AudioContext({ sampleRate: 44100 })
+let leftTone: AudioBuffer | null = null
+let rightTone: AudioBuffer | null = null
 let toneSource: AudioBufferSourceNode | null = null
 let spectrumNode: AudioWorkletNode | null = null
 let microphoneSource: MediaStreamAudioSourceNode | null = null
@@ -51,7 +54,7 @@ export function factoryToneSamples(
 }
 
 export function tone(frequency: number, durationMs: number): void {
-  if (frequency > 0 && AudioController.getVolume() <= 0) {
+  if (frequency > 0 && (captureEnabled || AudioController.getVolume() <= 0)) {
     return
   }
 
@@ -65,21 +68,36 @@ export function tone(frequency: number, durationMs: number): void {
     return
   }
 
-  const samples = factoryToneSamples(frequency, durationMs)
-  const buffer = audioContext.createBuffer(1, samples.length, 44100)
   const next = audioContext.createBufferSource()
 
-  buffer.copyToChannel(samples, 0)
-  next.buffer = buffer
+  if (durationMs === 20 && frequency === 1864.66 && leftTone !== null) {
+    next.buffer = leftTone
+  } else if (durationMs === 20 && frequency === 2093 && rightTone !== null) {
+    next.buffer = rightTone
+  } else {
+    next.buffer = toneBuffer(frequency, durationMs)
+  }
+
   next.connect(audioContext.destination)
   next.start()
   toneSource = next
+}
+
+function toneBuffer(frequency: number, durationMs: number): AudioBuffer {
+  const samples = factoryToneSamples(frequency, durationMs)
+  const buffer = audioContext.createBuffer(1, samples.length, 44100)
+
+  buffer.copyToChannel(samples, 0)
+
+  return buffer
 }
 
 export function bootSound(): void {
   const sound = new Audio(bootSoundUrl)
 
   sound.play()
+  leftTone = toneBuffer(1864.66, 20)
+  rightTone = toneBuffer(2093, 20)
 }
 
 export function spectrum(index: number): number {
@@ -112,6 +130,7 @@ export async function microphone(enabled: boolean): Promise<void> {
     return
   }
 
+  tone(0, 0)
   if (spectrumNode === null) {
     await audioContext.audioWorklet.addModule(new URL('../worklets/spectrum.ts', import.meta.url))
   }

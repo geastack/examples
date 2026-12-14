@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "@geajs/core": "^1.5.1",
-    "@geastack/core": "^0.1.70"
+    "@geastack/core": "^0.1.95"
   },
   "devDependencies": {
     "@babel/parser": "latest",
@@ -47,7 +47,7 @@
             "framebufferStream": "continuous"
           },
           "renderer": {
-            "fuseReplayFlush": true
+            "fuseReplayFlush": false
           },
           "diagnostics": {
             "performanceCounters": false,
@@ -88,5 +88,5 @@
   "type": "module",
   "private": true,
   "license": "MIT",
-  "version": "0.1.0"
+  "version": "0.1.1"
 }
