@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -37,4 +37,44 @@ describe('Sky Hop canvas movement tuning', () => {
   it('keeps the ground grippier than the air', () => {
     expect(groundFriction).toBeLessThan(airFriction)
   })
+})
+
+const { display } = vi.hoisted(() => ({ display: { getDevicePixelRatio: (): number => 1 } }))
+vi.mock('@geastack/core', () => ({ Display: display }))
+vi.mock('../src/runtime', () => ({
+  DISPLAY_WIDTH: 450, DISPLAY_HEIGHT: 600,
+  usesTallControlsLayoutFor: () => false, gameViewHeightFor: () => 600
+}))
+
+it.each([1, 1.5, 2])('handles brief Reset and Jump presses at %sx while moving', async scale => {
+  display.getDevicePixelRatio = () => scale
+  const handlers = new Map<string, (event: object) => void>()
+  const addEventListener = (name: string, handler: (event: object) => void) => handlers.set(name, handler)
+  vi.stubGlobal('document', { addEventListener, body: { addEventListener } })
+  try {
+    const { bindInput, getControlButtons } = await import('../src/input')
+    const input = bindInput()
+    const press = (id: string, pointerId: number) => {
+      const button = getControlButtons().find(control => control.id === id)!
+      const event = { pointerId, clientX: Math.round((button.x + button.w / 2) / scale), clientY: Math.round((button.y + button.h / 2) / scale), preventDefault() {} }
+      handlers.get('pointerdown')!(event)
+      return () => handlers.get('pointerup')!(event)
+    }
+    press('restart', 1)()
+    input.poll()
+    expect(input.restart).toBe(true)
+    const release = press('right', 1)
+    handlers.get('keydown')!({ keyCode: 13 })
+    handlers.get('keyup')!({ keyCode: 13 })
+    input.poll()
+    expect([input.restart, input.right, input.jump]).toEqual([false, true, true])
+    input.poll()
+    expect(input.jump).toBe(false)
+    press('jump', 2)()
+    input.poll()
+    expect(input.right && input.jump).toBe(true)
+    release()
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

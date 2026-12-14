@@ -29,6 +29,7 @@
     "targets": {
       "web": true,
       "esp32": true,
+      "rp2350": true,
       "android": true,
       "geaos": true
     },

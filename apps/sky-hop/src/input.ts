@@ -1,4 +1,4 @@
-import type { PointerEvent } from '@geastack/core'
+import { Display, type PointerEvent } from '@geastack/core'
 import { DISPLAY_HEIGHT, DISPLAY_WIDTH, gameViewHeightFor, usesTallControlsLayoutFor } from './runtime'
 
 export class InputState {
@@ -6,6 +6,19 @@ export class InputState {
   right = false
   jump = false
   restart = false
+  jumpKey = 0
+  jumpPending = false
+  resetPending = false
+
+  keyDown(code: number) {
+    if (this.jumpKey || (code !== 13 && code !== 32 && code !== 37 && code !== 39)) return
+    this.jumpKey = code
+    this.jumpPending = true
+  }
+
+  keyUp(code: number) {
+    if (this.jumpKey === code) this.jumpKey = 0
+  }
 
   clear() {
     this.left = false
@@ -19,8 +32,10 @@ export class InputState {
   poll() {
     this.left = pointer.left
     this.right = pointer.right
-    this.jump = pointer.jump
-    this.restart = pointer.restart
+    this.jump = pointer.jump || this.jumpPending || this.jumpKey !== 0
+    this.restart = this.resetPending
+    this.jumpPending = false
+    this.resetPending = false
   }
 }
 
@@ -34,25 +49,6 @@ export type ControlButton = {
   h: number
 }
 
-// This app has NO keyboard input, because the engine cannot express one.
-// `eventTypeIndex` (engine/ui/tree_events.cpp) resolves `keydown` and nothing
-// else: there is no `keyup` slot on any gea target, the web simulator included
-// (it runs this same compiled code against this same engine). `left`/`right`
-// are HELD inputs and `jump` is edge-detected off a release, so a keydown with
-// no matching keyup sticks the direction on forever after one press. There is
-// no honest keyboard here to bind.
-//
-// What was here instead was `document as unknown as { addEventListener?: (type:
-// string, handler: (event: never) => void) => void }` -- the engine's document
-// cast to a bag of optional web members, with `(event: never)` making handlers
-// of any concrete event type assignable. That is not a description of anything
-// that exists: no gea target supplies those members, so the branch never ran,
-// and its handler carrier (`(never) -> void`) has no conversion to the concrete
-// `(PointerEvent) -> void` the registration actually passes, so emission
-// refused the call and the whole app with it.
-//
-// The on-screen control panel below is the input every gea target really uses,
-// and the game draws it on every frame.
 const pointer = new InputState()
 
 type PointerContact = {
@@ -64,12 +60,13 @@ type PointerContact = {
 let pointerContacts: PointerContact[] = []
 
 export function getControlButtons(width = DISPLAY_WIDTH, height = DISPLAY_HEIGHT): ControlButton[] {
-  const margin = 10
+  const inset = width === height && width >= 420
+  const margin = inset ? Math.floor(width * 0.22) : 10
   const gap = 8
-  const buttonH = 66
-  const buttonY = usesTallControlsLayoutFor(width, height) ? gameViewHeightFor(width, height) + 12 : height - buttonH - 12
-  const moveW = 66
-  const jumpW = 112
+  const buttonH = inset ? 48 : 66
+  const buttonY = usesTallControlsLayoutFor(width, height) ? gameViewHeightFor(width, height) + 12 : height - buttonH - (inset ? 52 : 12)
+  const moveW = inset ? 48 : 66
+  const jumpW = inset ? 98 : 112
   const resetW = 80
   const resetH = 30
 
@@ -77,7 +74,7 @@ export function getControlButtons(width = DISPLAY_WIDTH, height = DISPLAY_HEIGHT
     { id: 'left', x: margin, y: buttonY, w: moveW, h: buttonH },
     { id: 'right', x: margin + moveW + gap, y: buttonY, w: moveW, h: buttonH },
     { id: 'jump', x: width - margin - jumpW, y: buttonY, w: jumpW, h: buttonH },
-    { id: 'restart', x: width - margin - resetW, y: 44, w: resetW, h: resetH }
+    { id: 'restart', x: width - margin - resetW, y: inset ? 70 : 44, w: resetW, h: resetH }
   ]
 }
 
@@ -150,20 +147,15 @@ function pointerIdForEvent(event: PointerEvent) {
 }
 
 function updatePointer(event: PointerEvent, down: boolean) {
-  // Coordinates are used as they arrive, with no bounding-rect scaling. On gea
-  // there is nothing to scale by: pointer coordinates are already in display
-  // space. The rect probe this used to carry only means something for a canvas
-  // in a real DOM, and it was read off a structural stand-in for an element
-  // that no gea target ever supplies -- `event.target` cannot serve instead,
-  // because it is a native handle (a node id in the engine's tree), not a bag
-  // of fields, and there is no conversion between the two.
   if (!down) {
     setPointerContact(pointerIdForEvent(event), '')
     return
   }
 
-  const x = Math.floor(event.clientX)
-  const y = Math.floor(event.clientY)
+  // Pointer events use CSS pixels. Display.ctx draws in panel pixels.
+  const scale = Display.getDevicePixelRatio()
+  const x = Math.round(event.clientX * scale)
+  const y = Math.round(event.clientY * scale)
   setPointerContact(pointerIdForEvent(event), hitControl(x, y) || '')
   event.preventDefault()
 }
@@ -178,42 +170,28 @@ function pointerHandlers(input: InputState): PointerHandlers {
   return {
     down: (event: PointerEvent) => {
       updatePointer(event, true)
-      input.poll()
+      if (pointer.restart) input.resetPending = true
+      if (pointer.jump) input.jumpPending = true
     },
     move: (event: PointerEvent) => {
       if (findPointerContact(pointerIdForEvent(event)) < 0) return
       updatePointer(event, true)
-      input.poll()
     },
     up: (event: PointerEvent) => {
       updatePointer(event, false)
-      input.poll()
     }
   }
 }
 
-/**
- * Binds the pointer trio to `document.body`.
- *
- * These are real engine events: `pointerdown`/`pointermove`/`pointerup` share
- * the slots of their `touch*` siblings (`eventTypeIndex`,
- * engine/ui/tree_events.cpp), so one handler serves a browser's pointer event
- * in the web simulator and the device controller's synthesized touch alike.
- *
- * There is no `webSource` parameter and no DOM branch. See the note above
- * `pointer`: the alternative source was a cast of the engine's own document to
- * a record of optional web members that no target supplies, so it bound
- * nothing, and its `(event: never) => void` handler type had no conversion to
- * the concrete handlers it was handed -- which is what refused this app.
- */
 export function bindInput(): InputState {
   const input = new InputState()
   const handlers = pointerHandlers(input)
 
-  const body = document.body
-  body.addEventListener('pointerdown', handlers.down)
-  body.addEventListener('pointermove', handlers.move)
-  body.addEventListener('pointerup', handlers.up)
+  document.addEventListener('keydown', event => input.keyDown(event.keyCode))
+  document.addEventListener('keyup', event => input.keyUp(event.keyCode))
+  document.body.addEventListener('pointerdown', handlers.down)
+  document.body.addEventListener('pointermove', handlers.move)
+  document.body.addEventListener('pointerup', handlers.up)
 
   return input
 }
