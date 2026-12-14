@@ -37,6 +37,7 @@
           }
         }
       },
+      "rp2350": true,
       "geaos": true
     },
     "launcher": {
