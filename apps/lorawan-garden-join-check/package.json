@@ -1,0 +1,14 @@
+{
+  "name": "@geastack/example-lorawan-garden-join-check",
+  "type": "module",
+  "private": true,
+  "scripts": { "check": "tsc --noEmit" },
+  "gea": {
+    "id": "lorawan-garden-join-check",
+    "name": "LoRaWAN Garden Join Check",
+    "entry": "index.tsx",
+    "runtime": "gea",
+    "targets": { "esp32": true },
+    "launcher": { "hidden": true }
+  }
+}

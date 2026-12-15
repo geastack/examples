@@ -1,0 +1,14 @@
+{
+  "name": "@geastack/example-lorawan-garden-client",
+  "type": "module",
+  "private": true,
+  "scripts": { "check": "tsc --noEmit" },
+  "gea": {
+    "id": "lorawan-garden-client",
+    "name": "LoRaWAN Garden Client",
+    "entry": "index.tsx",
+    "runtime": "gea",
+    "targets": { "esp32": true },
+    "launcher": { "hidden": true }
+  }
+}

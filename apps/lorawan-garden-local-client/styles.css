@@ -1,0 +1,14 @@
+@font-face {
+  font-family: 'Inter';
+  src: url('../../assets/fonts/Inter-Regular.ttf');
+}
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('../../assets/fonts/SpaceGrotesk-Regular.ttf');
+}
+.screen { display:flex; flex-direction:column; background:#fff; color:#000; width:296px; height:128px; font-family: 'Inter'; font-size: 17px; font-weight:700; }
+.row { display:flex; flex-direction:row; align-items:center; justify-content:space-between; margin:0 10px; }
+.heading { height:28px; border-bottom:2px solid #000; }
+.status { height:60px; font-size:36px; font-family:'Space Grotesk'; }
+.detail { height:32px; font-size:14px; }
+.seedling { width:46px; height:46px; position:relative; top:16px; }
