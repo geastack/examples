@@ -1,0 +1,6 @@
+@font-face {
+  font-family: 'Inter';
+  src: url('../../assets/fonts/Inter-Regular.ttf');
+}
+.screen { width:292px; height:142px; padding:14px; display:flex; flex-direction:column; justify-content:space-between; color:#d5f48e; background:#151810; font-size:17px; font-family:'Inter'; }
+.status { font-size:32px; color:#fff9de; }

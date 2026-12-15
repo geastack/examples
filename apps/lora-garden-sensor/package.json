@@ -1,0 +1,14 @@
+{
+  "name": "@geastack/example-lora-garden-sensor",
+  "type": "module",
+  "private": true,
+  "scripts": { "check": "tsc --noEmit" },
+  "gea": {
+    "id": "lora-garden-sensor",
+    "name": "LoRa Garden Sensor",
+    "entry": "index.tsx",
+    "runtime": "gea",
+    "targets": { "esp32": true },
+    "launcher": { "hidden": true }
+  }
+}

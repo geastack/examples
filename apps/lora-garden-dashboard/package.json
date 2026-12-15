@@ -1,0 +1,14 @@
+{
+  "name": "@geastack/example-lora-garden-dashboard",
+  "type": "module",
+  "private": true,
+  "scripts": { "check": "tsc --noEmit" },
+  "gea": {
+    "id": "lora-garden-dashboard",
+    "name": "LoRa Garden Dashboard",
+    "entry": "index.tsx",
+    "runtime": "gea",
+    "targets": { "esp32": true },
+    "launcher": { "hidden": true }
+  }
+}
