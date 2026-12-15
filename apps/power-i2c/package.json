@@ -1,0 +1,14 @@
+{
+  "name": "@geastack/example-power-i2c",
+  "type": "module",
+  "private": true,
+  "scripts": { "check": "tsc --noEmit" },
+  "gea": {
+    "id": "power-i2c",
+    "name": "Power and I2C",
+    "entry": "index.tsx",
+    "runtime": "gea",
+    "targets": { "esp32": true },
+    "launcher": { "hidden": true }
+  }
+}

@@ -1,0 +1,43 @@
+import { Component, Display, mount, Power, Store } from '@geastack/core'
+import I2C from 'embedded:io/i2c'
+import './styles.css'
+
+class Report extends Store {
+  wake = Power.wakeReason()
+  bus = 'Checking I2C'
+  panel = 'Checking panel'
+}
+const report = new Report()
+class Diagnostics extends Component {
+  template() {
+    return <div class="screen">
+      <div>Wake / {report.wake}</div>
+      <div>{report.bus}</div>
+      <div>{report.panel}</div>
+    </div>
+  }
+}
+mount(Diagnostics)
+setTimeout(() => {
+  try {
+    const sensor = new I2C(0x76)
+    report.bus = 'No sensor at 0x76'
+    try {
+      const id = sensor.readRegister(0xd0)
+      const status = sensor.readRegisters(0xf3, 1)
+      report.bus = 'ID ' + id + ' status ' + status[0]
+    } catch { console.log('No response at 0x76') }
+    sensor.close()
+  } catch { report.bus = 'Bus unavailable' }
+  console.log(report.wake + ' ' + report.bus)
+}, 500)
+setTimeout(() => {
+  Display.sleep()
+  const asleep = !Display.awake()
+  setTimeout(() => {
+    Display.wake()
+    report.panel = asleep && Display.awake() ? 'Panel awake' : 'No panel control'
+    console.log(report.panel + ' radio=' + Power.sleepRadio())
+    if (report.wake === 'cold') setTimeout(() => Power.deepSleep({ seconds: 3 }), 6000)
+  }, 1000)
+}, 5000)
