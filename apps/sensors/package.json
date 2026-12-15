@@ -1,0 +1,15 @@
+{
+  "name": "@geastack/example-sensors",
+  "type": "module",
+  "private": true,
+  "dependencies": { "@geastack/sensors": "file:../../../core/packages/sensors" },
+  "scripts": { "check": "tsc --noEmit" },
+  "gea": {
+    "id": "sensors",
+    "name": "Sensors",
+    "entry": "index.tsx",
+    "runtime": "gea",
+    "targets": { "esp32": true },
+    "launcher": { "hidden": true }
+  }
+}
