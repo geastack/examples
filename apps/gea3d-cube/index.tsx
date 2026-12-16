@@ -4,7 +4,7 @@
 // visible (no distance culling): full fidelity down the whole street.
 
 import { Display } from '@geastack/core'
-import { GeaRenderer } from './src/gea3d/index'
+import { GeaRenderer } from '@geastack/gea3d'
 import {
   AmbientLight,
   BoxGeometry,
@@ -14,7 +14,7 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
-} from './src/gea3d/three/index'
+} from '@geastack/gea3d/three'
 
 Display.setFlushConfig({ rows: 80, depth: 4 })
 // Uncapped while profiling the ceiling.

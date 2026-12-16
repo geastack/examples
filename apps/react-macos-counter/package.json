@@ -5,23 +5,25 @@
   "type": "module",
   "license": "MIT",
   "dependencies": {
-    "@geastack/apple": "^0.2.47",
+    "@geastack/apple": "^0.2.48",
     "@geastack/core": "^0.1.96",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@geastack/vite-plugin-apple-native": "^0.1.4",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0"
   },
   "gea": {
     "id": "react-macos-counter",
     "name": "React Counter",
-    "entry": "index.ts",
+    "entry": "index.tsx",
     "runtime": "gea",
     "targets": {
       "macos": {
+        "window": {
+          "title": "React 19.3.1 · Compiled to C++ by GeaStack"
+        },
         "build": {
           "compiler": {
             "moduleGraph": "compile"

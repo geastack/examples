@@ -5,6 +5,7 @@
     "moduleResolution": "Bundler",
     "allowJs": true,
     "checkJs": false,
+    "jsx": "react-jsx",
     "strictNullChecks": true,
     "strictBindCallApply": true,
     "types": [],
@@ -12,5 +13,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "files": ["index.ts", "../../../core/packages/core/index.d.ts"]
+  "files": ["index.tsx", "../../../core/packages/core/index.d.ts"]
 }

@@ -1,6 +1,6 @@
 # React counter on macOS
 
-This experiment uses React 19.3.1 and React DOM 19.3.1. It mounts a
+This experiment uses React 19.3.1 and React DOM 19.3.1. It mounts a JSX
 `useState` counter with `createRoot` and passes Vite’s production React,
 React DOM, and Scheduler bundle to geatsc for native C++ generation.
 
@@ -18,5 +18,7 @@ npx tsc -p apps/react-macos-counter/tsconfig.json
 ```
 
 The TypeScript configuration uses the sibling Geastack Core checkout's host
-declarations. Vite produces the bundle. Geatsc currently fails certification
-in React DOM before it can produce a macOS executable.
+declarations. `index.tsx` default-exports a named React component function.
+Geastack detects the React and React DOM dependencies, generates the native
+bootstrap, and lowers JSX to React's `createElement` calls before geatsc
+compiles the module graph.

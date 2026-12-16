@@ -1,0 +1,36 @@
+{
+  "name": "@geastack/example-react-macos-pomodoro",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "dependencies": {
+    "@geastack/apple": "^0.2.47",
+    "@geastack/core": "^0.1.96",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0"
+  },
+  "gea": {
+    "id": "react-macos-pomodoro",
+    "name": "Pomodoro",
+    "entry": "index.tsx",
+    "runtime": "gea",
+    "targets": {
+      "macos": {
+        "window": {
+          "title": "Pomodoro"
+        },
+        "build": {
+          "compiler": {
+            "moduleGraph": "compile"
+          }
+        },
+        "tsconfig": "tsconfig.json"
+      }
+    }
+  }
+}

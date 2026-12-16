@@ -7,7 +7,7 @@
   },
   "dependencies": {
     "@geajs/core": "^1.5.1",
-    "@geastack/apple": "^0.2.47",
+    "@geastack/apple": "^0.2.48",
     "@geastack/core": "^0.1.96"
   },
   "devDependencies": {
