@@ -9,7 +9,8 @@
   },
   "dependencies": {
     "@geajs/core": "^1.5.1",
-    "@geastack/core": "^0.1.96"
+    "@geastack/core": "^0.1.96",
+    "@geastack/gea3d": "^0.1.8"
   },
   "devDependencies": {
     "typescript": "6.0.2",
@@ -41,7 +42,7 @@
       "rp2350": true
     },
     "nativeSources": [
-      "src/gea3d/native/gea3d_native.cpp"
+      "@geastack/gea3d/native/gea3d_native.cpp"
     ],
     "icons": {
       "32": "icons/icon-32.png",
