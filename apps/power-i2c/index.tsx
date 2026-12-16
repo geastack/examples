@@ -18,13 +18,16 @@ class Diagnostics extends Component {
   }
 }
 mount(Diagnostics)
-setTimeout(() => {
+setTimeout(async () => {
   try {
-    const sensor = new I2C(0x76)
+    const sensor = new I2C.Async(0x76)
+    const status = new Uint8Array(1)
+    sensor.writeRead(new Uint8Array([0xf3]), status, error => {
+      console.log(error ? 'I2C status unavailable' : 'I2C status received')
+    })
     report.bus = 'No sensor at 0x76'
     try {
-      const id = sensor.readRegister(0xd0)
-      const status = sensor.readRegisters(0xf3, 1)
+      const id = await sensor.readRegister(0xd0)
       report.bus = 'ID ' + id + ' status ' + status[0]
     } catch { console.log('No response at 0x76') }
     sensor.close()
