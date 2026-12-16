@@ -21,15 +21,21 @@ mount(Diagnostics)
 setTimeout(async () => {
   try {
     const sensor = new I2C.Async(0x76)
-    const status = new Uint8Array(1)
+    report.bus = 'No sensor at 0x76'
+    const id = new Uint8Array(1)
+    let identified = false
+    try {
+      // Keep the bus for a repeated START across two separate operations.
+      const address = new Uint8Array([0xd0])
+      await sensor.write(address.buffer, false)
+      await sensor.read(new DataView(id.buffer))
+      identified = true
+    } catch { console.log('No response at 0x76') }
+    const status = new Int8Array(1)
     sensor.writeRead(new Uint8Array([0xf3]), status, error => {
+      if (!error && identified) report.bus = 'ID ' + id[0] + ' status ' + (status[0] & 255)
       console.log(error ? 'I2C status unavailable' : 'I2C status received')
     })
-    report.bus = 'No sensor at 0x76'
-    try {
-      const id = await sensor.readRegister(0xd0)
-      report.bus = 'ID ' + id + ' status ' + status[0]
-    } catch { console.log('No response at 0x76') }
     sensor.close()
   } catch { report.bus = 'Bus unavailable' }
   console.log(report.wake + ' ' + report.bus)
