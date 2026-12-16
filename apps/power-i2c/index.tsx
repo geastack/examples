@@ -20,7 +20,8 @@ class Diagnostics extends Component {
 mount(Diagnostics)
 setTimeout(async () => {
   try {
-    const sensor = new I2C.Async(0x76)
+    const sensor = new I2C.Async({ address: 0x76, target: 'QuickLink' })
+    sensor.format = 'buffer'
     report.bus = 'No sensor at 0x76'
     const id = new Uint8Array(1)
     let identified = false
@@ -32,11 +33,13 @@ setTimeout(async () => {
       identified = true
     } catch { console.log('No response at 0x76') }
     const status = new Int8Array(1)
-    sensor.writeRead(new Uint8Array([0xf3]), status, error => {
-      if (!error && identified) report.bus = 'ID ' + id[0] + ' status ' + (status[0] & 255)
+    sensor.writeRead(new Uint8Array([0xf3]), status, false, (error, data, count) => {
+      if (!error && data === status && count === 1 && identified) report.bus = 'ID ' + id[0] + ' status ' + (status[0] & 255)
       console.log(error ? 'I2C status unavailable' : 'I2C status received')
     })
-    sensor.close()
+    sensor.close(function (error) {
+      console.log(!error && this.target === 'QuickLink' ? 'I2C closed' : 'I2C close failed')
+    })
   } catch { report.bus = 'Bus unavailable' }
   console.log(report.wake + ' ' + report.bus)
 }, 500)
