@@ -1,0 +1,14 @@
+{
+  "name": "@geastack/example-lora-queue-receiver",
+  "type": "module",
+  "private": true,
+  "scripts": { "check": "tsc --noEmit" },
+  "gea": {
+    "id": "lora-queue-receiver",
+    "name": "LoRa Queue receiver",
+    "entry": "index.tsx",
+    "runtime": "gea",
+    "targets": { "esp32": true },
+    "launcher": { "hidden": true }
+  }
+}
