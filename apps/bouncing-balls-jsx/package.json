@@ -96,7 +96,20 @@
           }
         }
       },
-      "rp2350": true,
+      "rp2350": {
+        "boards": {
+          "rp2350-waveshare-touch-amoled-2.41": {
+            "build": {
+              "ui": { "styleStorage": "shared" },
+              "renderer": {
+                "subtreeRevealChecks": false,
+                "recordInlinePositions": false,
+                "broadDirtyBounds": true
+              }
+            }
+          }
+        }
+      },
       "geaos": true
     },
     "icons": {

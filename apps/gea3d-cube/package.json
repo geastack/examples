@@ -31,7 +31,6 @@
                 "wifi": "disabled"
               },
               "display": {
-                "flushPoolBytes": 131200,
                 "presentStream": "continuous"
               }
             }
