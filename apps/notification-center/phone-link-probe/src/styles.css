@@ -1,0 +1,66 @@
+@font-face {
+  font-family: 'Inter';
+  src: url('../../../../assets/fonts/Inter-Regular.ttf');
+}
+
+.probe {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+  padding: 28px 18px;
+  gap: 8px;
+  background-color: #101010;
+  align-items: center;
+  font-family: 'Inter';
+}
+.probe-title {
+  font-size: 18px;
+  color: #b0b0b0;
+}
+.probe-state {
+  font-size: 34px;
+  color: #22c55e;
+}
+.probe-line {
+  font-size: 15px;
+  color: #d4d4d4;
+  text-align: center;
+}
+.probe-card {
+  display: flex;
+  flex-direction: column;
+  width: 90vw;
+  padding: 12px;
+  gap: 6px;
+  border-radius: 16px;
+  background-color: #202020;
+}
+.probe-app {
+  font-size: 14px;
+  color: #86efac;
+}
+.probe-notif-title {
+  font-size: 20px;
+  color: #fafafa;
+}
+.probe-message {
+  font-size: 15px;
+  color: #e8e8e8;
+}
+.probe-row {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+}
+.probe-button {
+  display: flex;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background-color: #303030;
+}
+.probe-button-label {
+  font-size: 15px;
+  color: #fafafa;
+}

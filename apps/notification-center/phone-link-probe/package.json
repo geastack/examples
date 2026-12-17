@@ -1,0 +1,34 @@
+{
+  "scripts": {
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@geajs/core": "^1.5.1",
+    "@geastack/core": "^0.1.96"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  },
+  "gea": {
+    "id": "phone-link-probe",
+    "name": "PhoneLink Probe",
+    "entry": "src/index.tsx",
+    "runtime": "gea",
+    "targets": {
+      "web": false,
+      "esp32": true,
+      "geaos": false
+    },
+    "launcher": {
+      "description": "PhoneLink test",
+      "order": 99,
+      "accent": "#22c55e",
+      "hidden": true
+    }
+  },
+  "name": "@geastack/example-phone-link-probe",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0"
+}
