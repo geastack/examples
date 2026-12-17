@@ -13,7 +13,7 @@
   "devDependencies": {
     "@geastack/apple": "^0.2.48",
     "@geastack/cli": "^0.1.149",
-    "@geastack/compiler": "^1.0.99",
+    "@geastack/compiler": "^1.0.101",
     "@geastack/core": "^0.1.96",
     "@geastack/host": "^0.1.43",
     "@types/three": "^0.185.0",
