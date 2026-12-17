@@ -1,0 +1,5 @@
+# FreeRTOS run-time counters so `gea devctl taskstats` reports per-task CPU
+# time (IDLE0/IDLE1 give the idle share per core). Probe-only: the counters add
+# a timer read to every context switch.
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y

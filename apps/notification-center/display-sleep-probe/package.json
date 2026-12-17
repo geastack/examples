@@ -1,0 +1,35 @@
+{
+  "scripts": {
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@geajs/core": "^1.5.1",
+    "@geastack/core": "^0.1.96"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "latest"
+  },
+  "gea": {
+    "id": "display-sleep-probe",
+    "name": "Display Sleep Probe",
+    "entry": "index.tsx",
+    "runtime": "gea",
+    "targets": {
+      "esp32": {
+        "sdkconfig": "sdkconfig.defaults"
+      }
+    },
+    "launcher": {
+      "description": "panel sleep/wake latency and idle probe",
+      "order": 999,
+      "accent": "#969696",
+      "hidden": true
+    }
+  },
+  "name": "@geastack/example-display-sleep-probe",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0"
+}
