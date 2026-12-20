@@ -8,7 +8,17 @@
     "name": "LoRaWAN Garden Local Server",
     "entry": "index.tsx",
     "runtime": "gea",
-    "targets": { "esp32": true },
+    "targets": {
+      "esp32": {
+        "boards": {
+          "esp32-s3-heltec-vision-master-t190": {
+            "defines": {
+              "GEA_LOCAL_SERVER": 1
+            }
+          }
+        }
+      }
+    },
     "launcher": { "hidden": true }
   }
 }
