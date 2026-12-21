@@ -1,24 +1,16 @@
 import { Store, type VirtualListElement } from '@geastack/core'
 import { ITEM_COUNT, ITEM_HEIGHT, LIST_H } from '../constants'
 
-const SLOT_COUNT = 16
-const SLOT_OVERSCAN = 3
-
-interface SlotView {
-  top: number
-  label: string
-  pixels: string
-  display: 'flex' | 'none'
-  contentClass: string
-}
-
 export class VirtualScrollStore extends Store {
+  mixed = false
+
+  toggleView() {
+    this.mixed = !this.mixed
+    this.init()
+    if (!this.mixed) this.track()
+  }
+
   scrollTop = 0
-  // Recycled row pool. The native <virtual-list> windows over a virtual height
-  // of ITEM_COUNT * ITEM_HEIGHT; we keep a fixed pool of SLOT_COUNT real rows and
-  // recompute each one's content-space top + content here (plain fields the
-  // template fast-path can bind directly) as the element's scrollTop changes.
-  slots: SlotView[] = [{ top: 0, label: '#1', pixels: '0 px', display: 'flex', contentClass: 'probe-row-content probe-row-even' }]
   velocityPxPerSecond = 0
   speedText = '0 px/s'
   scrollText = '0 px'
@@ -34,13 +26,8 @@ export class VirtualScrollStore extends Store {
   private lastHudUpdateMs = 0
   private nativeList: VirtualListElement | null = null
   private tracking = false
-  // Single source of truth for the row height: the <virtual-list> measures its
-  // first slot's rendered CSS layout height and exposes it as `.rowHeight`. We
-  // read that and window the recycled slots from it, instead of recomputing an
-  // item height in JS — that duplicate (round(DISPLAY_H * 0.18)) diverged from
-  // the CSS on dense/short panels (e.g. ESP32) and clipped the row content.
-  // ITEM_HEIGHT is only a bootstrap fallback until the first slot is laid out.
-  private rowHeight = ITEM_HEIGHT
+  // Only the HUD and pixel label need this measurement. Native layout owns recycling.
+  rowHeight = ITEM_HEIGHT
 
   init() {
     this.scrollTop = 0
@@ -50,10 +37,6 @@ export class VirtualScrollStore extends Store {
     this.nativeList = null
     this.tracking = false
     this.refreshLabels()
-    // Position the recycled slots after mount completes. Deferred via rAF so the
-    // write to `slots` happens outside the tracked mount pass (a synchronous
-    // updateSlots() here re-enters the keyed-list mount and overflows the stack).
-    requestAnimationFrame(() => this.updateSlots())
   }
 
   track() {
@@ -110,8 +93,7 @@ export class VirtualScrollStore extends Store {
     // a final update on settle. The speed/scrolled readouts change digit count
     // every frame, and re-laying-out that variable-width text fails
     // layoutUnchanged() — refreshing it per-frame would force a full layout each
-    // frame and drop the scroll to ~20 fps. The rows themselves still reposition
-    // every poll via updateSlots() through the cheap scroll-only path.
+    // frame and drop the scroll to ~20 fps.
     if (wasMoving !== isMoving || hudUpdateDue || (scrollChanged && !isMoving)) {
       this.refreshLabels()
       this.lastHudUpdateMs = timestampMs
@@ -136,35 +118,6 @@ export class VirtualScrollStore extends Store {
     if (next < 0) next = 0
     if (next > maxScroll) next = maxScroll
     this.scrollTop = next
-    this.updateSlots()
-  }
-
-  private updateSlots() {
-    const rowH = this.rowHeight
-    let start = Math.floor(this.scrollTop / rowH) - SLOT_OVERSCAN
-    if (start < 0) start = 0
-    // Fill the pool to its full size BEFORE indexing into it. Reading
-    // `this.slots[k]` past the end as an existence test is a hole read: the
-    // array is seeded with one element, so `k = 1` reads index 1 of a length-1
-    // array. In JS that is `undefined`; there is no carrier for absence here,
-    // so it is refused rather than silently answered.
-    while (this.slots.length < SLOT_COUNT) {
-      this.slots.push({ top: 0, label: '', pixels: '', display: 'none', contentClass: 'probe-row-content probe-row-even' })
-    }
-    for (let k = 0; k < SLOT_COUNT; k++) {
-      const idx = start + ((((k - start) % SLOT_COUNT) + SLOT_COUNT) % SLOT_COUNT)
-      const slot = this.slots[k]
-      const top = idx * rowH
-      const label = `#${idx + 1}`
-      const pixels = `${top} px`
-      const display = idx < ITEM_COUNT ? 'flex' : 'none'
-      const contentClass = idx % 2 === 0 ? 'probe-row-content probe-row-even' : 'probe-row-content probe-row-odd'
-      if (slot.top !== top) slot.top = top
-      if (slot.label !== label) slot.label = label
-      if (slot.pixels !== pixels) slot.pixels = pixels
-      if (slot.display !== display) slot.display = display
-      if (slot.contentClass !== contentClass) slot.contentClass = contentClass
-    }
   }
 
   private refreshLabels() {

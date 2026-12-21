@@ -12,9 +12,5 @@ export const LIST_H = DISPLAY_H - HUD_H - SCALE_H
 
 export const ITEM_COUNT = 5000
 
-// Bootstrap fallback only. The real row height is the <virtual-list>'s measured
-// `rowHeight` (the first slot's rendered CSS layout height, floored at 18vh by
-// .probe-row-content) — the store reads that and windows its slots from it, so
-// the JS row height and the CSS are one source of truth. This value is used
-// only for the first frame, before the first slot has been laid out.
+// Used only for the HUD before the native list reports its measured height.
 export const ITEM_HEIGHT = Math.max(48, Math.round(DISPLAY_H * 0.18))

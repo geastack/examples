@@ -7,23 +7,21 @@
   position: relative;
   width: 100vw;
   height: 100vh;
-  background-color: #05070b;
-  color: #f9fafb;
+  background-color: #000000;
+  color: #fafafa;
   font-family: 'Oswald';
   overflow: hidden;
 }
 
 .probe-hud {
+  box-sizing: border-box;
   position: absolute;
   top: 0;
   left: 0;
   z-index: 100;
   width: 100vw;
   height: 96px;
-  background-color: #0a111b;
-  border-bottom-width: 2px;
-  border-bottom-style: solid;
-  border-color: #f59e0b;
+  background-color: #000000;
   padding-top: 8px;
   padding-right: 12px;
   padding-bottom: 0;
@@ -32,7 +30,7 @@
 
 .probe-hud-row {
   display: flex;
-  width: 94vw;
+  width: 66%;
   height: 27px;
   flex-direction: row;
   justify-content: space-between;
@@ -42,7 +40,7 @@
   font-family: 'Oswald';
   height: 26px;
   font-size: 12px;
-  color: #cbd5e1;
+  color: #d4d4d4;
 }
 
 .probe-hud-label {
@@ -52,19 +50,22 @@
 }
 
 .probe-hud-value {
+  flex: 1;
+  text-align: right;
   font-family: 'Oswald';
-  font-size: 32px;
-  color: #f9fafb;
+  font-size: 23px;
+  color: #fafafa;
 }
 
 .probe-scale {
+  box-sizing: border-box;
   position: absolute;
   top: 96px;
   left: 0;
   z-index: 90;
   width: 100vw;
   height: 22px;
-  background-color: #151923;
+  background-color: #000000;
   padding-top: 2px;
   padding-right: 12px;
   padding-bottom: 0;
@@ -74,54 +75,40 @@
 .probe-scale-text {
   font-family: 'Oswald';
   font-size: 12px;
-  color: #d1d5db;
+  color: #d4d4d4;
 }
 
 .probe-list {
   position: absolute;
   top: 118px;
+  bottom: 0;
   left: 0;
   z-index: 1;
   width: 100vw;
-  height: 100vh;
-  background-color: #05070b;
-  color: #f9fafb;
+  background-color: #000000;
+  color: #fafafa;
   font-family: 'Oswald';
   overflow: scroll;
 }
 
-.probe-row {
-  overflow: hidden;
-}
-
 .probe-row-content {
-  width: 100vw;
+  box-sizing: border-box;
+  width: 100%;
   /* No explicit height: the row is sized purely by its content (label +
    * pixel-value + padding) on every panel. The <virtual-list> measures this
-   * rendered height and the store windows its slots from it, so the JS row
+   * rendered height and the native recycler positions the slots, so the JS row
    * height and the CSS are one source of truth and the content never clips. */
-  border-bottom-width: 2px;
-  border-bottom-style: solid;
-  border-color: #1f2937;
   padding-top: 12px;
   padding-right: 16px;
-  padding-bottom: 0;
+  padding-bottom: 2px;
   padding-left: 16px;
-}
-
-.probe-row-even {
-  background-color: #111827;
-}
-
-.probe-row-odd {
-  background-color: #172033;
 }
 
 .probe-row-index {
   display: block;
   font-family: 'Oswald';
   font-size: 44px;
-  color: #f9fafb;
+  color: #fafafa;
 }
 
 .probe-row-pixels {
@@ -129,5 +116,63 @@
   font-family: 'Oswald';
   margin-top: 4px;
   font-size: 18px;
+  color: #fbbf24;
+}
+
+.probe-panel, .mixed-list {
+  width: 100vw;
+  height: 100vh;
+}
+
+.mode-switch {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 110;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 29vw;
+  height: 42px;
+  border-radius: 12px;
+  background-color: #fbbf24;
+  color: #151515;
+  font-size: 15px;
+}
+
+.mixed-list {
+  overflow: scroll;
+  background-color: #000000;
+}
+
+.mixed-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100vw;
+  box-sizing: border-box;
+  padding-left: 16px;
+  color: #fafafa;
+}
+
+.mixed-short {
+  height: 64px;
+}
+
+.mixed-medium {
+  height: 104px;
+}
+
+.mixed-tall {
+  height: 160px;
+}
+
+.mixed-number {
+  font-size: 23px;
+  width: 33vw;
+}
+
+.mixed-caption {
+  font-size: 15px;
   color: #fbbf24;
 }

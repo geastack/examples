@@ -23,6 +23,7 @@
     "name": "Virtual List",
     "entry": "index.tsx",
     "runtime": "gea",
+    "defines": ["GEA_EMBEDDED_VIRTUAL_LIST_BAND_FLUSH=GEA_EMBEDDED_DISPLAY_HEIGHT", "GEA_EMBEDDED_DISPLAY_COHERENT_BANDS=1"],
     "targets": {
       "web": true,
       "esp32": true,
