@@ -1,0 +1,86 @@
+{
+  "name": "@geastack/example-tiny-ocean",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "eslint . --fix && prettier . --write",
+    "format:check": "eslint . && prettier . --check",
+    "test": "node --test scripts/app.test.mjs scripts/scene.test.mjs"
+  },
+  "dependencies": {
+    "@geajs/core": "^1.5.1",
+    "@geastack/core": "^0.1.96"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@geajs/vite-plugin": "^1.5.0",
+    "@stylistic/eslint-plugin": "^5.10.0",
+    "eslint": "^10.12.0",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^17.13.0",
+    "prettier": "^3.9.9",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.71.0",
+    "vite": "latest"
+  },
+  "gea": {
+    "id": "tiny-ocean",
+    "name": "Tiny Ocean",
+    "entry": "index.tsx",
+    "runtime": "gea",
+    "compilerPlugins": [
+      "native/plugin.mjs"
+    ],
+    "targets": {
+      "web": false,
+      "esp32": {
+        "nativeSources": [
+          "native/ocean_paint.S",
+          "native/ocean_lens.S",
+          "native/ocean_water.S",
+          "native/ocean_light.S",
+          "native/ocean_drops.S",
+          "native/ocean_boat.S",
+          "native/ocean_motion.S"
+        ],
+        "display": {
+          "present": "async"
+        },
+        "build": {
+          "compiler": {
+            "numberPrecision": "float64"
+          }
+        },
+        "cssDevicePixelRatio": 1,
+        "overclock": {
+          "clockSpeeds": {
+            "psram": 120,
+            "flash": 120
+          }
+        },
+        "boards": {
+          "esp32-s31-viewe-desknob": {
+            "overclock": false
+          }
+        }
+      }
+    },
+    "icons": {
+      "200": "icons/icon-200.png"
+    },
+    "launcher": {
+      "description": "watch face with a sea in it",
+      "order": 8,
+      "accent": "#18a07a"
+    },
+    "defines": [
+      "GEA_DEDICATED_WORKER_INTERNAL_STACK_BYTES=8192",
+      "GEA_DEDICATED_WORKER_YIELD_MS=100",
+      "GEA_EMBEDDED_FRAME_SCHEDULER_FPS_LOG=0"
+    ]
+  }
+}
