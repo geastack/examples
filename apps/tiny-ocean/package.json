@@ -64,7 +64,10 @@
         },
         "boards": {
           "esp32-s31-viewe-desknob": {
-            "overclock": false
+            "overclock": false,
+            "defines": {
+              "GEA_AUDIO_WORKLET_CORE": 0
+            }
           }
         }
       }
@@ -80,7 +83,8 @@
     "defines": [
       "GEA_DEDICATED_WORKER_INTERNAL_STACK_BYTES=8192",
       "GEA_DEDICATED_WORKER_YIELD_MS=100",
-      "GEA_EMBEDDED_FRAME_SCHEDULER_FPS_LOG=0"
+      "GEA_EMBEDDED_FRAME_SCHEDULER_FPS_LOG=0",
+      "GEA_AUDIO_DEVICE_SAMPLE_RATE=24000"
     ]
   }
 }

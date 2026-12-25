@@ -10,6 +10,7 @@ import { Face, glyphRows, glyphTop, size } from './face'
 import { Hours } from './hours'
 import { Lens, minuteAt, momentAt, nameAt, pictureWords, pictures } from './lens'
 import { Shade } from './shade'
+import { Speaker } from './speaker'
 import { frameWords, maxLaid, sunBytes, taps } from './water'
 
 // Lends the worker the tables that rows of the picture are shaded with, and asks
@@ -28,6 +29,7 @@ class Ocean {
   shade: Shade | null = null
   // Fits the pictures of the worker to a display of another width.
   lens: Lens | null = window.innerWidth === size ? null : new Lens(window.innerWidth)
+  speaker = new Speaker()
   // Three frames go round: one on show, the others with the worker or waiting.
   shown: Int32Array<ArrayBuffer> | null = null
   // The picture before the one on show, where the worker paints.
@@ -207,6 +209,7 @@ class Ocean {
       this.strikes[at] = ((dx + middle) * 600) / size
       this.strikes[at + 1] = ((dy + middle) * 600) / size
       this.strikes[at + 2] = moved ? 128 : 397
+      this.speaker.strike(this.strikes[at + 2])
       this.struck++
     }
   }
@@ -242,6 +245,12 @@ class Ocean {
       this.span += (passed - this.span) * 0.1
     }
 
+    // The water and the painter have the memory on the chip that they need.
+    if (this.frames === 1 && this.speaker.context === null) {
+      this.speaker.open()
+    }
+
+    this.speaker.hear(frame)
     this.drawn = now
     const shown = this.shown
 
@@ -362,6 +371,7 @@ export function openOcean(ctx: CanvasRenderingContext2D) {
 
 export function closeOcean() {
   if (ocean !== null) {
+    ocean.speaker.close()
     ocean.worker.terminate()
     oceanReclaim()
   }

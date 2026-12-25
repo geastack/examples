@@ -24,6 +24,23 @@ board has no motion sensor, so its ring takes the place of tilting.
 
 The time comes from the board's clock.
 
+## Sound
+
+The sea is heard as well, and nothing of it is recorded. With every picture the
+water says how much of it breaks, how fast it moves, how many drops fly and how
+many bubbles rise, and an `AudioWorklet` makes the sound of that:
+
+- a deep body for the water that moves, a wash that gets brighter the more of it
+  breaks, and the hiss of the foam, which lasts longest;
+- drops, gurgles and the plop after a tap, each a pocket of air that rings at a
+  pitch that its size decides, as real ones do;
+- a knock of the hull when a wave hits the boat.
+
+It is made at 24000 samples a second. On the DesKnob that happens on the first core, which
+has time to spare, so there are as many pictures per second as without sound.
+
+`node scripts/sound.mjs sea.wav` writes it to a file, without a board.
+
 ## Two engines
 
 The app is written in TypeScript, and that is what runs after a start. The same
@@ -77,16 +94,18 @@ flash run at 120 MHz, which ESP-IDF calls experimental; remove `overclock` from
 
 ## How it works
 
-| Path                                                             | Purpose                                                                  |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [`ocean/water.ts`](ocean/water.ts)                               | The water: about 8000 particles on an 80 × 80 grid, its light and foam.  |
-| [`ocean/water.worker.ts`](ocean/water.worker.ts)                 | Runs the water and draws the boat on the second core.                    |
-| [`ocean/shade.ts`](ocean/shade.ts)                               | Paints the picture, a strip of rows at a time, with `ctx.drawRows`.      |
-| [`ocean/ocean.ts`](ocean/ocean.ts)                               | Passes three frames round between the two, and handles touch and engine. |
-| [`ocean/face.ts`](ocean/face.ts), [`glyphs.ts`](ocean/glyphs.ts) | The dial and its numerals, filled from outlines.                         |
-| [`ocean/scene.worker.ts`](ocean/scene.worker.ts)                 | Water and painting together on the second core, for other display sizes. |
-| [`ocean/lens.ts`](ocean/lens.ts)                                 | Fits those pictures to the display on the first core.                    |
-| [`native/`](native)                                              | The assembly, and the compiler plugin that binds it to the TypeScript.   |
+| Path                                                             | Purpose                                                                     |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| [`ocean/water.ts`](ocean/water.ts)                               | The water: about 8000 particles on an 80 × 80 grid, its light and foam.     |
+| [`ocean/water.worker.ts`](ocean/water.worker.ts)                 | Runs the water and draws the boat on the second core.                       |
+| [`ocean/shade.ts`](ocean/shade.ts)                               | Paints the picture, a strip of rows at a time, with `ctx.drawRows`.         |
+| [`ocean/ocean.ts`](ocean/ocean.ts)                               | Passes three frames round between the two, and handles touch and engine.    |
+| [`ocean/face.ts`](ocean/face.ts), [`glyphs.ts`](ocean/glyphs.ts) | The dial and its numerals, filled from outlines.                            |
+| [`ocean/scene.worker.ts`](ocean/scene.worker.ts)                 | Water and painting together on the second core, for other display sizes.    |
+| [`ocean/lens.ts`](ocean/lens.ts)                                 | Fits those pictures to the display on the first core.                       |
+| [`ocean/listen.ts`](ocean/listen.ts)                             | Asks the water what there is to hear.                                       |
+| [`ocean/sound.ts`](ocean/sound.ts)                               | Makes the sound; `surf.worklet.ts` plays it, `speaker.ts` tells it what to. |
+| [`native/`](native)                                              | The assembly, and the compiler plugin that binds it to the TypeScript.      |
 
 The numerals and letters are taken from
 [Archivo](https://github.com/Omnibus-Type/Archivo), except for the 1, the 4 and
@@ -102,4 +121,5 @@ the comma ([license](ocean/Archivo-OFL.txt)).
 | `scripts/{water,motion,boat,paint,lens}-asm.mjs` | Runs the assembly in an emulator, compares it to the TypeScript and counts its cycles. With `--knob=<serial number>` a connected DesKnob does it, over its debugger. |
 | `scripts/cycles.mjs`                             | The same for the compiled TypeScript (`--paint` for the painter). Needs one earlier build.                                                                           |
 | `scripts/watch.mjs`                              | Switches engines on a connected board and reports the frame rates.                                                                                                   |
+| `scripts/sound.mjs`                              | Writes the sound of a calm, a struck, a turned and a rough sea to a file.                                                                                            |
 | `scripts/preview.mjs`, `scripts/stats.mjs`       | Draws pictures of the sea, and measures its height, speed and packing.                                                                                               |

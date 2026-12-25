@@ -1,5 +1,6 @@
-// Runs the whole app but its screen: the face on this side, the water in a
-// worker that takes its turn when the test says so.
+// Runs the whole app but its screen and its speaker: the face on this side, the
+// water in a worker that takes its turn when the test says so, and the sound in
+// a worklet that plays as much as a picture lasts.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -39,6 +40,57 @@ function setup(width) {
     Simd,
   }
 
+  // What the board does with a worklet, up to the samples it plays.
+  const sound = { open: 0, played: [], process: null, silent: false }
+  const kinds = new Map()
+
+  class TestContext {
+    constructor({ sampleRate }) {
+      assert.equal(sampleRate, 24000)
+      sound.open++
+      this.destination = {}
+      this.audioWorklet = {
+        addModule: async (url) => {
+          if (sound.silent) {
+            throw new Error('no speaker')
+          }
+
+          load(path.basename(fileURLToPath(url)), {})
+        },
+      }
+    }
+
+    async close() {
+      sound.open--
+      sound.process = null
+    }
+  }
+
+  class TestNode {
+    constructor(_context, name) {
+      const inner = {}
+
+      TestProcessor.port = inner
+      const processor = new (kinds.get(name))()
+
+      this.port = {
+        postMessage: (buffer) => inner.onmessage({ data: structuredClone(buffer) }),
+      }
+      this.connect = () => {
+        sound.process = () => {
+          const samples = new Float32Array(128)
+
+          assert.ok(processor.process([], [[samples]]))
+          sound.played.push(...samples)
+        }
+      }
+    }
+  }
+
+  class TestProcessor {
+    port = TestProcessor.port
+  }
+
   function load(entry, scope) {
     const modules = new Map()
 
@@ -68,6 +120,10 @@ function setup(width) {
           URL,
           Date,
           Worker: TestWorker,
+          AudioContext: TestContext,
+          AudioWorkletNode: TestNode,
+          AudioWorkletProcessor: TestProcessor,
+          registerProcessor: (name, kind) => kinds.set(name, kind),
           self: scope,
           rgb565: (r, g, b) => ((r << 16) | (g << 8) | b) >>> 0,
           oceanStep: passOn,
@@ -120,13 +176,24 @@ function setup(width) {
     clock,
     sensor,
     queue,
+    sound,
     assemblyCalls: () => assemblyCalls,
   }
 }
 
 // Sails for `frames` pictures of 1/30 s and returns the last one. `exact` paints
 // only what changed, as a display does.
-function sail(
+function sail(frames, act, options) {
+  const { app, draw } = launch(frames, act, options)
+
+  for (let i = 0; i < frames; i++) {
+    draw(i)
+  }
+
+  return app
+}
+
+function launch(
   frames,
   act = () => {},
   { width = size, up = false, exact = false, again = false } = {},
@@ -162,7 +229,8 @@ function sail(
   // the light that falls past them, and the three frames it fills.
   assert.equal(app.queue.length, width === size ? 6 : 4)
   assert.ok(app.sensor.open)
-  for (let i = 0; i < frames; i++) {
+
+  function draw(i) {
     while (app.queue.length > 0) {
       app.queue.shift()()
     }
@@ -175,8 +243,74 @@ function sail(
     assert.ok(app.queue.length <= 1)
   }
 
-  return app
+  return { app, draw }
 }
+
+// The same with its sound: how loud each of the pictures is.
+async function hear(frames, act, options) {
+  const { app, draw } = launch(frames, act, options)
+  const levels = []
+
+  for (let i = 0; i < frames; i++) {
+    draw(i)
+    // Opening the speaker takes a few turns.
+    await new Promise(setImmediate)
+    app.sound.played.length = 0
+    for (let n = 0; n < 12; n++) {
+      app.sound.process?.()
+    }
+
+    const { played } = app.sound
+
+    assert.ok(played.every((x) => Math.abs(x) <= 1))
+    levels.push(Math.sqrt(played.reduce((sum, x) => sum + x * x, 0) / Math.max(1, played.length)))
+  }
+
+  return { app, levels }
+}
+
+const mean = (levels) => levels.reduce((sum, x) => sum + x, 0) / levels.length
+
+test('is heard: a calm sea softly, a tap at once, and nothing once it closes', async () => {
+  const frames = 50
+  const tap = 30
+  const calm = await hear(frames)
+
+  assert.equal(calm.app.sound.open, 1)
+  assert.equal(calm.levels[0], 0)
+  assert.ok(mean(calm.levels.slice(tap)) > 0.005)
+  assert.ok(mean(calm.levels.slice(tap)) < 0.1)
+  const tapped = await hear(
+    frames,
+    (i, { ocean }) => i === tap && ocean.touchOcean(233, 300, false),
+  )
+
+  assert.deepEqual(tapped.levels.slice(0, tap), calm.levels.slice(0, tap))
+  assert.ok(mean(tapped.levels.slice(tap, tap + 4)) > 2 * mean(calm.levels.slice(tap, tap + 4)))
+  tapped.app.ocean.closeOcean()
+  assert.equal(tapped.app.sound.open, 0)
+  assert.equal(tapped.app.sound.process, null)
+})
+
+test('is heard on a fitted display too, louder the rougher the sea', async () => {
+  const frames = 44
+  const turned = 20
+  const [calm, rough] = [0, 3].map((clicks) =>
+    hear(frames, (i, { ocean }) => i === turned && ocean.turnOcean(clicks), { width: 360 }),
+  )
+  const loud = async (sea) => mean((await sea).levels.slice(turned + 5))
+  const quiet = await loud(calm)
+
+  assert.ok(quiet > 0.005)
+  assert.ok((await loud(rough)) > 1.5 * quiet, `${await loud(rough)} after ${quiet}`)
+})
+
+test('sails on without a speaker', async () => {
+  const { app } = await hear(6, (i, { sound }) => (sound.silent = true))
+
+  assert.equal(app.sound.process, null)
+  assert.equal(app.drawn(), 6)
+})
 
 test('sails on its own, answers taps, drags, tilt and turns, and lets go when it closes', () => {
   const frames = 12

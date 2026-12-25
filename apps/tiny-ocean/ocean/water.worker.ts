@@ -1,5 +1,6 @@
 import { Accelerometer, type DedicatedWorkerGlobalScope, type MessageEvent } from '@geastack/core'
 import { Boat, Picture, boatWords } from './boat'
+import { Ear } from './listen'
 import { Noise } from './noise'
 import { Water, boatAt, frameWords, laidAt, sunBytes, taps } from './water'
 
@@ -12,6 +13,7 @@ const scope: DedicatedWorkerGlobalScope = self
 
 const water = new Water(4)
 const boat = new Boat(new Picture(new Int32Array(boatWords), 0), water.sums)
+const ear = new Ear()
 // Seconds the water has moved for.
 let time = 0
 
@@ -64,6 +66,7 @@ scope.onmessage = (event: MessageEvent) => {
 
   water.optics(frame, new Uint8Array(data))
   boat.draw(new Picture(frame, boatAt), water.boatX, water.boatY, water.roll, time)
+  ear.listen(water, frame)
   const lit = performance.now()
 
   frame[29] = water.native ? oceanLayBy(water, frame, laidAt) : 0

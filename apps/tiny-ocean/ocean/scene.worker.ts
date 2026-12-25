@@ -3,6 +3,7 @@ import { Boat, Picture, boatWords } from './boat'
 import { Face, glyphRows, glyphTop, size } from './face'
 import { Hours } from './hours'
 import { changedAt, minuteAt, momentAt, nameAt, pictures, pixelsAt } from './lens'
+import { Ear } from './listen'
 import { Noise } from './noise'
 import { Shade } from './shade'
 import { Water, boatAt, frameWords, sunBytes, taps } from './water'
@@ -17,6 +18,7 @@ const boat = new Boat(new Picture(new Int32Array(boatWords), 0), water.sums)
 const noise = new Noise()
 
 noise.fill()
+const ear = new Ear()
 const face = new Face()
 const hours = new Hours(face)
 const shade = new Shade(face)
@@ -71,6 +73,7 @@ scope.onmessage = (event: MessageEvent) => {
 
   water.optics(frame, bytes)
   boat.draw(new Picture(frame, boatAt), water.boatX, water.boatY, water.roll, time)
+  ear.listen(water, picture)
   const lit = performance.now()
 
   paint(picture, moment)
