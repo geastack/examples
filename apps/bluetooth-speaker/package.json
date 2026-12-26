@@ -13,8 +13,8 @@
   },
   "devDependencies": {
     "@geajs/vite-plugin": "^1.5.0",
-    "typescript": "^5.9.3",
-    "vite": "latest"
+    "typescript": "6.0.2",
+    "vite": "8.0.8"
   },
   "gea": {
     "id": "bluetooth-speaker",
