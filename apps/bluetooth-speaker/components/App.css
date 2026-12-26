@@ -1,0 +1,111 @@
+@font-face {
+  font-family: 'Inter';
+  src: url('../fonts/Inter-Regular.ttf');
+  /* Titles and names come from the phone: Latin, Greek and Cyrillic letters. */
+  unicode-range: U+0020-017F, U+0218-021B, U+0370-03FF, U+0400-045F, U+2010-203A;
+}
+
+.speaker {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #0d1420;
+  color: #f2f5fa;
+  font-family: 'Inter';
+}
+
+.now {
+  width: 74vmin;
+  height: 27vmin;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1.6vmin;
+  text-align: center;
+}
+
+.now span {
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.state,
+.artist {
+  font-size: 4.4vmin;
+  color: #93a2ba;
+}
+
+.title {
+  font-size: 7.4vmin;
+}
+
+.keys {
+  display: flex;
+  align-items: center;
+  gap: 5vmin;
+  margin: 5vmin 0;
+}
+
+.keys.idle {
+  opacity: 0.35;
+}
+
+.key {
+  width: 15vmin;
+  height: 15vmin;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1c2737;
+}
+
+.key svg {
+  width: 8vmin;
+  height: 8vmin;
+  fill: #f2f5fa;
+}
+
+.key.play {
+  width: 21vmin;
+  height: 21vmin;
+  background: #4f8cff;
+}
+
+.key.play svg {
+  width: 11vmin;
+  height: 11vmin;
+}
+
+.volume {
+  width: 52vmin;
+  height: 1.8vmin;
+  border-radius: 0.9vmin;
+  overflow: hidden;
+  background: #1c2737;
+}
+
+.level {
+  height: 100%;
+  background: #4f8cff;
+}
+
+.power {
+  margin-top: 4vmin;
+  padding: 2.4vmin 5vmin;
+  border: 0;
+  border-radius: 5vmin;
+  background: #1c2737;
+  color: #f2f5fa;
+  font-family: 'Inter';
+  font-size: 4.2vmin;
+  --gea-font-charset: 'Turn of';
+}
