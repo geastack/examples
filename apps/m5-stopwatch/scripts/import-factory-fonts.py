@@ -1,25 +1,22 @@
 #!/usr/bin/env python3
 """Import pinned factory glyph bitmaps/metrics; the application contains no LVGL code."""
 import base64
-import importlib.util
 import json
 from pathlib import Path
 import sys
 
 sys.dont_write_bytecode = True
+from factory_font import factory_font  # noqa: E402
 APP = Path(__file__).resolve().parents[1]
 WORKSPACE = APP.parents[2]
 REFERENCE = WORKSPACE / "vendored-sources/M5StopWatch-UserDemo"
-spec = importlib.util.spec_from_file_location("factory_font_parser", APP / "comparison/analyze-fonts.py")
-parser = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(parser)
 REVISION = "6b4aa125288b6fe9dca661f10159f6e1e5ee785c"
 
 
 def export(family, cases, filename):
     fonts = []
     for size, path in cases:
-        source = parser.factory_font(path)
+        source = factory_font(path)
         glyphs = [{"codepoint": codepoint, "width": glyph["width"], "height": glyph["height"],
                    "advance16": glyph["advance16"], "bearingX": glyph["x"], "bearingY": -glyph["y"],
                    "coverage": base64.b64encode(bytes(glyph["coverage"])).decode()}
