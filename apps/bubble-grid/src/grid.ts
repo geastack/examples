@@ -628,7 +628,7 @@ function drawLabel(): void {
   // TOP-LEFT at (x, y) -- which is why the name used to start at the centre and
   // run out past the chip. Centre it on the real measured width.
   const name = NAMES[labelIndex]
-  const tw = ctx.measureText(name)
+  const tw = ctx.measureText(name).width
   // Vertically centre on the text's INK, not the line box: fillText anchors the
   // top of the line box, which carries the ascender/descender the glyphs never
   // fill, so half-the-font-size left the name sagging below the chip's middle.
