@@ -10,7 +10,9 @@ import {
   Display,
   Buttons,
   Digital,
-  Gpio
+  Gpio,
+  UsbDrive,
+  Ieee802154
 } from '@geastack/core'
 import { SUBSYSTEMS, badgeLabel, type Capability } from '../capabilities'
 import { profileFor } from '../boardCatalog'
@@ -125,6 +127,34 @@ export function sdSelfTest(): number {
   const back = readCacheFile('/sdcard/.diag_probe')
   if (back.length === 4 && back[0] === 68 && back[3] === 71) return 1
   return 0
+}
+
+// --- usb drive ----------------------------------------------------------------
+export function usbDriveStart(): boolean {
+  return UsbDrive.start()
+}
+
+export function usbDriveStop(): void {
+  UsbDrive.stop()
+}
+
+export function usbDriveRunning(): boolean {
+  return UsbDrive.isRunning()
+}
+
+export function usbDriveConnected(): boolean {
+  return UsbDrive.connected()
+}
+
+// --- 802.15.4 ------------------------------------------------------------------
+// The radio's own address, written the way it is printed on devices: last byte
+// on the air first. '' while the radio is closed.
+export function radioAddress(): string {
+  let text = ''
+  for (const byte of Ieee802154.extendedAddress()) {
+    text = byte.toString(16).toUpperCase().padStart(2, '0') + text
+  }
+  return text
 }
 
 // --- imu ---------------------------------------------------------------------

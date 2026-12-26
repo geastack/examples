@@ -8,9 +8,11 @@ import { ButtonsScreen } from './ButtonsScreen'
 import { RotaryScreen } from './RotaryScreen'
 import { ImuScreen } from './ImuScreen'
 import { SdCardScreen } from './SdCardScreen'
+import { UsbDriveScreen } from './UsbDriveScreen'
 import { StorageScreen } from './StorageScreen'
 import { WifiScreen } from './WifiScreen'
 import { BleScreen } from './BleScreen'
+import { RadioScreen } from './RadioScreen'
 import { SpeakerScreen } from './SpeakerScreen'
 import { MicrophoneScreen } from './MicrophoneScreen'
 import { CameraScreen } from './CameraScreen'
@@ -42,9 +44,11 @@ export class ScreenHost extends Component {
          id == 'rotary' ? <RotaryScreen /> :
          id == 'imu' ? <ImuScreen /> :
          id == 'sdcard' ? <SdCardScreen /> :
+         id == 'usbdrive' ? <UsbDriveScreen /> :
          id == 'storage' ? <StorageScreen /> :
          id == 'wifi' ? <WifiScreen /> :
          id == 'ble' ? <BleScreen /> :
+         id == 'ieee802154' ? <RadioScreen /> :
          id == 'speaker' ? <SpeakerScreen /> :
          id == 'microphone' ? <MicrophoneScreen /> :
          id == 'camera' ? <CameraScreen /> :

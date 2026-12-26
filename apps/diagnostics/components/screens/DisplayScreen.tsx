@@ -23,7 +23,12 @@ export class DisplayScreen extends Component {
           <span class="r r3"></span><span class="r r4"></span><span class="r r5"></span>
           <span class="r r6"></span>
         </div>
-        {diag.compact == 0 ? (
+        {diag.ledPin >= 0 ? (
+          <div id="display.led" class="screen-action" onClick={() => diag.cycleLed()}>
+            <span>CYCLE RGB LED</span>
+            <span class="screen-action-sub">{diag.ledStatus}</span>
+          </div>
+        ) : diag.compact == 0 ? (
           <div id="display.refresh" class="screen-action" onClick={() => diag.fullRefresh()}>
             <span>FULL SCREEN REFRESH</span>
             <span class="screen-action-sub">USE IF INK GHOSTING APPEARS</span>

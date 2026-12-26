@@ -58,8 +58,10 @@
   padding-top: 46px; /* clear the pinned header */
 }
 
+/* The room below lets the last control scroll up to where the glass is wide. */
 .screen-scroll-inner.is-round {
   padding-top: 76px;
+  padding-bottom: 90px;
 }
 
 .screen-body {

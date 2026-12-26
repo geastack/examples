@@ -49,6 +49,32 @@ const lokmatCells: CellEntry[] = [
 ]
 
 const RAW: DeviceRaw[] = [
+  { id: 'esp32-s3-viewe-uedx80480050e-wb-b', name: 'VIEWE 5 WB-B', cells: [
+    L('display', 'RGB 800x480 + WS2812'),
+    L('touch', 'GT911'),
+    L('buttons', 'BOOT'),
+    L('sdcard', 'microSD (SPI)'),
+    L('storage', 'NVS'),
+    L('wifi', 'native'),
+    L('ble', 'NimBLE'),
+    L('temperature', 'S3 die sensor')
+  ] },
+  { id: 'esp32-s31-viewe-desknob', name: 'VIEWE DesKnob', cells: [
+    L('display', 'GC9B72 LCD 360x360 + 12 LEDs'),
+    L('touch', 'CST826'),
+    L('buttons', 'BOOT'),
+    L('rotary', 'detent switches'),
+    L('speaker', 'ES8311'),
+    L('microphone', 'ES8311 ADC'),
+    L('sdcard', 'SDMMC 4-bit'),
+    L('usbdrive', 'USB 2.0 high speed'),
+    L('storage', 'NVS + SPIFFS'),
+    L('wifi', 'native'),
+    L('ble', 'NimBLE'),
+    L('ieee802154', 'native (Zigbee / Thread radio)'),
+    L('battery', 'ADC estimate'),
+    L('temperature', 'S31 die sensor')
+  ] },
   { id: 'esp32-m5stack-m5paper', name: 'M5Paper', cells: [
     L('display', 'IT8951 e-paper 540x960'),
     L('touch', 'GT911 (2-pt)'),
@@ -257,7 +283,7 @@ const RAW: DeviceRaw[] = [
 // Round panels clip the corners: their header sits lower and centered so
 // BACK stays inside the visible circle.
 export function isRoundDisplay(id: string): boolean {
-  return id == 'esp32-s3-touch-amoled-1.75' || id == 'esp32-s3-touch-amoled-1.75c'
+  return id == 'esp32-s3-touch-amoled-1.75' || id == 'esp32-s3-touch-amoled-1.75c' || id == 'esp32-s31-viewe-desknob'
 }
 
 function findRaw(id: string): DeviceRaw | null {

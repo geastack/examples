@@ -9,7 +9,7 @@ export class App extends Component {
   template() {
     return (
       <div
-        class="diag-root"
+        class={{ 'diag-root': true, wide: diag.wide, round: diag.round == 1 }}
         onKeyDown={event => diag.keydown(event.keyCode, event.code, event.key)}
         onKeyUp={event => diag.keyup(event.keyCode, event.code)}
         onRotary={event => diag.rotary(event.delta)}

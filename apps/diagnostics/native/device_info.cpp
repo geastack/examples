@@ -62,6 +62,9 @@ std::string chipModel() {
     case CHIP_ESP32S3: return "ESP32-S3";
     case CHIP_ESP32C3: return "ESP32-C3";
     case CHIP_ESP32P4: return "ESP32-P4";
+#ifdef CONFIG_IDF_TARGET_ESP32S31
+    case CHIP_ESP32S31: return "ESP32-S31";
+#endif
     default: return "ESP32-family";
   }
 }
@@ -104,8 +107,9 @@ double ramSizeBytes() {
 }
 
 std::string uniqueId() {
+  // esp_efuse_mac_get_default() writes 8 bytes on chips with an 802.15.4 radio.
   uint8_t mac[6] = {0};
-  esp_efuse_mac_get_default(mac);
+  esp_read_mac(mac, ESP_MAC_BASE);
   char buf[18];
   std::snprintf(buf, sizeof(buf), "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
   return buf;

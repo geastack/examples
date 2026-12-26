@@ -204,3 +204,16 @@
   .not-present-msg { font-size: 8px; }
   .not-present-detail { font-size: 7px; }
 }
+
+/* Landscape panels have room for the system summary and the first controls. */
+.diag-root.wide {
+  --diag-bg: #101010;
+  --diag-fg: #f4f4f4;
+  --diag-dim: #aeaeae;
+  --diag-line: #303030;
+  --diag-accent: #e7b452;
+  --badge-absent: #686868;
+}
+.wide .overview-grid { grid-template-columns: 1fr 1fr 1fr; }
+.wide .overview-head { flex-direction: row; align-items: center; justify-content: space-between; }
+.wide .gray-ramp, .wide .rainbow-ramp { height: 20px; margin: 6px 0; }

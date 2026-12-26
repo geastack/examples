@@ -62,3 +62,22 @@
   font-family: 'Oswald';
   font-size: 15px;
 }
+
+/* Round panels: keep the text inside the circle, and leave room below the last
+   row so it can be scrolled up to where the glass is wide. */
+.round .overview-card {
+  padding: 40px 52px 12px;
+}
+
+.round .overview-head {
+  align-items: center;
+}
+
+.round .diag-menu-row {
+  padding-left: 44px;
+  padding-right: 44px;
+}
+
+.round .menu-list {
+  padding-bottom: 90px;
+}

@@ -24,7 +24,7 @@
     "runtime": "gea",
     "targets": {
       "web": true,
-      "esp32": true,
+      "esp32": { "componentRequires": ["esp_psram", "esp_driver_tsens"] },
       "geaos": true
     },
     "nativeSources": [

@@ -1,4 +1,4 @@
-import { Store } from '@geastack/core'
+import { Led, Store } from '@geastack/core'
 import {
   devId,
   devChip,
@@ -47,8 +47,14 @@ import {
   buttonPin,
   watchDigital,
   watchGpio,
+  usbDriveStart,
+  usbDriveStop,
+  usbDriveRunning,
+  usbDriveConnected,
+  radioAddress,
   type WifiRow
 } from '../lib/probes'
+import { RadioScan, type RadioNetwork } from '../lib/probes/radio154'
 import type { Capability } from '../lib/capabilities'
 import { isRoundDisplay } from '../lib/boardCatalog'
 
@@ -85,6 +91,8 @@ function keyName(code: number): string {
   if (code >= 65 && code <= 90) return String.fromCharCode(code)
   return String(code)
 }
+
+const radioScan = new RadioScan()
 
 export class DiagnosticsStore extends Store {
   screen = '' // '' = home menu
@@ -214,6 +222,18 @@ export class DiagnosticsStore extends Store {
   sdResult = -1
   storageResult = -1
 
+  // usb drive
+  usbRunning = false
+  usbCard = 'IN USE BY THIS APP'
+  usbComputer = '-'
+
+  // 802.15.4
+  radioAddress = '-'
+  radioStatus = 'NOT RUN'
+  radioQuiet = '-'
+  radioBusy = '-'
+  radioNetworks: RadioNetwork[] = []
+
   // wifi
   wifiEnabled = 0
   wifiScanning = 0
@@ -252,7 +272,18 @@ export class DiagnosticsStore extends Store {
   // rotary encoder
   rotaryValue = 0
 
+  wide = false
+  ledPin = -1
+  ledCount = 1
+  ledStep = 0
+  ledStatus = 'OFF'
+
   initialize() {
+    if (devId() == 'esp32-s3-viewe-uedx80480050e-wb-b') this.ledPin = 0
+    if (devId() == 'esp32-s31-viewe-desknob') {
+      this.ledPin = 61
+      this.ledCount = 12
+    }
     this.rows = capabilities(devId())
     this.deviceName = boardLabel(devId())
     this.chip = devChip()
@@ -274,6 +305,7 @@ export class DiagnosticsStore extends Store {
     // back in physical px, so convert to the CSS canvas via the DPR before
     // dividing by the CSS row height (~16) minus the header+hint reserve (~44).
     const dpr = readDisplay().dpr
+    this.wide = viewportWidth() >= 500 * dpr && viewportWidth() > viewportHeight()
     const cssH = dpr > 0 ? viewportHeight() / dpr : viewportHeight()
     const fits = Math.floor((cssH - 44) / 16)
     this.visibleCount = this.compact == 1 ? (fits < 3 ? 3 : fits) : 999
@@ -311,6 +343,8 @@ export class DiagnosticsStore extends Store {
     if (id == 'display') return ['back', 'display.refresh']
     if (id == 'storage') return ['back', 'storage.test']
     if (id == 'sdcard') return ['back', 'sdcard.test']
+    if (id == 'usbdrive') return this.curState == 'live' ? ['back', 'usbdrive.toggle'] : ['back']
+    if (id == 'ieee802154') return this.curState == 'live' ? ['back', 'ieee802154.scan'] : ['back']
     if (id == 'wifi') return this.curState == 'live' ? ['back', 'wifi.toggle', 'wifi.scan'] : ['back']
     if (id == 'ble') return this.curState == 'live' ? ['back', 'ble.toggle'] : ['back']
     if (id == 'speaker') return this.curState == 'live' ? ['back', 'speaker.440', 'speaker.880', 'speaker.1320'] : ['back']
@@ -344,6 +378,8 @@ export class DiagnosticsStore extends Store {
     if (id == 'display') return [back, new Control('display.refresh', 'REFRESH', 0)]
     if (id == 'storage') return [back, new Control('storage.test', 'RUN TEST', 0)]
     if (id == 'sdcard') return [back, new Control('sdcard.test', 'RUN TEST', 0)]
+    if (id == 'usbdrive') return [back, new Control('usbdrive.toggle', 'SHARE', 0)]
+    if (id == 'ieee802154') return [back, new Control('ieee802154.scan', 'SCAN', 0)]
     if (id == 'ble') return [back, new Control('ble.toggle', 'ADVERTISE', 0)]
     if (id == 'wifi') return [back, new Control('wifi.toggle', 'ON/OFF', 0), new Control('wifi.scan', 'SCAN', 0)]
     if (id == 'microphone') return [back, new Control('mic.record', 'RECORD 2s', 0)]
@@ -398,6 +434,8 @@ export class DiagnosticsStore extends Store {
     if (a == 'display.refresh') this.fullRefresh()
     else if (a == 'storage.test') this.runStorageTest()
     else if (a == 'sdcard.test') this.runSdTest()
+    else if (a == 'usbdrive.toggle') this.toggleUsbDrive()
+    else if (a == 'ieee802154.scan') this.scanRadio()
     else if (a == 'wifi.toggle') this.toggleWifi()
     else if (a == 'wifi.scan') this.scanWifi()
     else if (a == 'ble.toggle') this.toggleAdvertising()
@@ -486,7 +524,28 @@ export class DiagnosticsStore extends Store {
     displayFullRefresh()
   }
 
+  cycleLed() {
+    if (this.ledPin < 0) return
+    const next = (this.ledStep + 1) % 4
+    const ok = this.showLeds(next == 1 ? 32 : 0, next == 2 ? 32 : 0, next == 3 ? 32 : 0)
+    if (ok) this.ledStep = next
+    this.ledStatus = !ok ? 'RELEASE BOOT AND RETRY' : next == 1 ? 'RED' : next == 2 ? 'GREEN' : next == 3 ? 'BLUE' : 'OFF'
+  }
+
+  showLeds(r: number, g: number, b: number): boolean {
+    if (!Led.attach(this.ledPin, this.ledCount)) return false
+    for (let i = 0; i < this.ledCount; i++) Led.setPixel(i, r, g, b)
+    return Led.show()
+  }
+
   back() {
+    if (this.screen == 'display' && this.ledPin >= 0) {
+      if (this.showLeds(0, 0, 0)) {
+        this.ledStep = 0
+        this.ledStatus = 'OFF'
+      }
+      Led.detach()
+    }
     if (this.imuActive == 1) {
       imuStop()
       this.imuActive = 0
@@ -503,6 +562,39 @@ export class DiagnosticsStore extends Store {
 
   runSdTest() {
     this.sdResult = this.stateOf('sdcard') == 'live' ? sdSelfTest() : 0
+  }
+
+  toggleUsbDrive() {
+    if (usbDriveRunning()) {
+      usbDriveStop()
+      this.usbCard = 'IN USE BY THIS APP'
+    } else {
+      this.usbCard = usbDriveStart() ? 'SHARED' : 'NO CARD'
+    }
+    this.usbRunning = usbDriveRunning()
+    this.usbComputer = this.usbRunning ? 'NOT CONNECTED' : '-'
+  }
+
+  scanRadio() {
+    if (radioScan.running) return
+    if (!radioScan.start()) {
+      this.radioStatus = 'NO RADIO'
+      return
+    }
+    this.radioAddress = radioAddress()
+    this.showScan()
+  }
+
+  showScan() {
+    const scan = radioScan
+    this.radioStatus = scan.running
+      ? 'CHANNEL ' + scan.channel
+      : scan.failed == 0
+        ? scan.asked + ' ASKED, ' + scan.frames + ' FRAMES'
+        : scan.failed + ' OF 16 NOT SENT'
+    this.radioQuiet = scan.quietChannel == 0 ? '-' : scan.quietChannel + ' (' + scan.quietEnergy + ' dBm)'
+    this.radioBusy = scan.busyChannel == 0 ? '-' : scan.busyChannel + ' (' + scan.busyEnergy + ' dBm)'
+    if (this.radioNetworks.length != scan.networks.length || !scan.running) this.radioNetworks = scan.networks.slice()
   }
 
   toggleWifi() {
@@ -681,6 +773,11 @@ export class DiagnosticsStore extends Store {
       this.micStatus = 'SAVED /storage/mic-test.wav'
     }
 
+    if (radioScan.running) {
+      radioScan.step(Date.now())
+      this.showScan()
+    }
+
     if (this.screen == 'wifi' && this.stateOf('wifi') == 'live') {
       this.wifiEnabled = wifiIsEnabled() ? 1 : 0
       if (this.wifiScanning == 1 && !wifiIsScanning()) {
@@ -692,6 +789,8 @@ export class DiagnosticsStore extends Store {
       this.wifiIp = status.ip
       this.wifiRssi = status.rssi
       this.wifiMac = status.mac
+    } else if (this.screen == 'usbdrive' && this.usbRunning) {
+      this.usbComputer = usbDriveConnected() ? 'CONNECTED' : 'NOT CONNECTED'
     } else if (this.screen == 'ble' && this.stateOf('ble') == 'live') {
       this.bleConnectedFlag = bleConnected() ? 1 : 0
     } else if (this.screen == 'imu' && this.imuActive == 1) {
