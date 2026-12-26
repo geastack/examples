@@ -108,8 +108,6 @@ npm test --workspace apps/m5-stopwatch
 The tests exercise the TS store actions (stopwatch, alarm scheduling, date
 clamping, wheel outcomes), the microphone DSP against an independent FFT
 reference, the badge HTTP routes, and the drag/picker physics.
-[comparison/README.md](comparison/README.md) documents the factory comparison
-captures.
 
 ## Contributor build (sibling checkouts)
 

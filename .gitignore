@@ -42,3 +42,6 @@ benchmarks/hello-window-memory/tauri/gen/
 /shared/garden-e290-v104.local.json
 /shared/local-otaa.ts
 /shared/local-otaa.json
+
+# The M5 stopwatch factory comparison harness and its captures stay local
+apps/m5-stopwatch/comparison/
