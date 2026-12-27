@@ -35,8 +35,8 @@
 #define O_SHORES 112
 #define O_WIND 116
 #define O_EDGE 120
-#define O_NEAR 124
-#define O_FAR 128
+#define O_LEFTS 124
+#define O_RIGHTS 128
 #define O_HOLLOW 132
 #define O_RAYS 136
 #define O_KERNEL 140
@@ -100,4 +100,47 @@
 #define O_BETWEEN 328
 // Ticks in a step, as a fraction.
 #define O_PACE 332
-#define O_WORDS 84
+// The outline of the sea, 512 to a cell: the box its corners are drawn around,
+// their radius, and one over that as a fraction.
+#define O_CORE_X 336
+#define O_CORE_Y 340
+#define O_RADIUS 344
+#define O_PER_RADIUS 348
+// How far the glass is from the middle in rows 36 to 55, in 1/256 cell.
+#define O_CHORDS 352
+// The same outline for the bubbles, in cells and as fractions: the box, and the
+// radius squared.
+#define O_PEARL_BOX_X 356
+#define O_PEARL_BOX_Y 360
+#define O_PEARL_REACH 364
+// The grid: the cells of a row, the rows, and all the cells; where its middle
+// is, 512 to a cell; and the first of the twenty rows that the glass shoves.
+#define O_ACROSS 368
+#define O_DOWN 372
+#define O_CELLS 376
+#define O_CENTER_X 380
+#define O_CENTER_Y 384
+#define O_SHOVE_TOP 388
+// The first row whose gains go on at the start of `chip`: one pass tells the
+// others.
+#define O_WRAP 392
+// The last place a ray of light may have, in 1/256 sample, and where the
+// tables of the light start in `chip`.
+#define O_SHAFT_END 396
+#define O_TABLES 400
+#define O_WORDS 101
+
+#ifdef __ASSEMBLER__
+// For passes that have the block at a2. The cells of a row, eight and sixteen
+// at a time, and the bytes of `rows` rows of lanes.
+#define GROUPS(to) \
+    l32i to, a2, O_ACROSS; \
+    srli to, to, 3
+#define HALVES(to) \
+    l32i to, a2, O_ACROSS; \
+    srli to, to, 4
+#define ROWS(to, rows) \
+    l32i to, a2, O_ACROSS; \
+    mull to, to, rows; \
+    slli to, to, 1
+#endif

@@ -17,7 +17,7 @@ module.registerHooks({
   },
 })
 
-const { Water, frameWords } = await import('../ocean/water.ts')
+const { Water } = await import('../ocean/water.ts')
 const read = (name, fallback) =>
   process.argv.find((o) => o.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback
 const ticks = Number(read('ticks', 1800))
@@ -25,7 +25,7 @@ const depths = [0, 1, 2, 4, 8, 16, 24, 40]
 
 for (const pace of read('pace', '1,2,3').split(',').map(Number)) {
   const water = new Water(4)
-  const frame = new Int32Array(frameWords)
+  const frame = new Int32Array(water.layout.frameWords)
   const bytes = new Uint8Array(frame.buffer)
   const speed = depths.map(() => [0, 0, 0])
   const started = performance.now()
@@ -55,7 +55,7 @@ for (const pace of read('pace', '1,2,3').split(',').map(Number)) {
     flights += water.flights
     boat += Math.abs(water.boatY - before) / pace
     seen++
-    for (let at = 0; at < 6400; at++) {
+    for (let at = 0; at < water.cells; at++) {
       if (water.grid[at] > 86 && water.openRed[at] + water.openBlack[at] > 0) {
         packed += (water.grid[at] - 256) ** 2
         cells++

@@ -1,6 +1,10 @@
 // Draws the ocean face offline, with the code the watch runs, as PNG files.
 //
 //   node scripts/preview.mjs <directory> [--time=1548] [--steps=240,264] [--tap=240:300:340] [--tilt=0.5] [--pace=2]
+//     [--display=410x502:70] [--second=12]
+//
+// --display is a display's width and height, and after the colon the radius of
+// its corners or -1 for a round one. The pictures are then what it shows.
 //
 // Each entry of --steps saves one picture after that many simulation steps.
 // --tap=step:x:y strikes the water at a point of the 600-unit dial.
@@ -23,6 +27,8 @@ module.registerHooks({
 })
 
 const { Scene } = await import('./scene.mjs')
+const { Bezel } = await import('../ocean/bezel.ts')
+const { Pane } = await import('../ocean/pane.ts')
 const options = process.argv.slice(2)
 const directory = options.find((o) => !o.startsWith('--'))
 const read = (name, fallback) =>
@@ -79,12 +85,40 @@ const steps = read('steps', '240').split(',').map(Number)
 const taps = options
   .filter((o) => o.startsWith('--tap='))
   .map((o) => o.slice(6).split(':').map(Number))
+const [across, down, corners] = read('display', '466x466:-1').split(/[x:]/).map(Number)
+const bezel = new Bezel(across, down, corners)
+const pane = bezel.first && across === 466 ? null : new Pane(bezel)
 const scene = new Scene(
   read('time', '1548'),
   read('date', 'TUE, DEC 22'),
   24,
   Number(read('pace', '1')),
+  bezel,
 )
+
+scene.second = Number(read('second', '12'))
+
+// What the display shows of the picture.
+function shown(pixels) {
+  if (pane !== null) {
+    const out = new Uint16Array(across * down)
+
+    // In strips, as a board asks for them. The picture is painted once more.
+    for (let y = 0; y < down; y += 24) {
+      const rows = Math.min(24, down - y)
+
+      const strip = out.subarray(y * across, (y + rows) * across)
+      const words = new Int32Array(strip.buffer, strip.byteOffset, strip.length >> 1)
+
+      pane.paint(scene.shade, scene.face, strip, words, y, rows)
+    }
+
+    return out
+  }
+
+  return pixels
+}
+
 const tilt = Number(read('tilt', '0'))
 const started = performance.now()
 
@@ -99,7 +133,7 @@ for (let step = 1; step <= Math.max(...steps); step++) {
   if (steps.includes(step)) {
     const file = path.join(directory, `${read('name', 'ocean')}-${step}.png`)
 
-    fs.writeFileSync(file, png(scene.draw(), 466, 466))
+    fs.writeFileSync(file, png(shown(scene.draw()), across, down))
     console.log(
       `${file} drops=${scene.water.drops} bubbles=${scene.water.pearls} top=${scene.water.top}`,
     )

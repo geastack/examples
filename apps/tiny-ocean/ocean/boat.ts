@@ -37,8 +37,8 @@ export class Picture {
   color: Uint16Array
   cover: Uint16Array
   // Where each row of it starts and ends.
-  near: Int32Array
-  far: Int32Array
+  lefts: Int32Array
+  rights: Int32Array
   place: Int32Array
   left: i32 = 0
   top: i32 = 0
@@ -48,8 +48,8 @@ export class Picture {
 
     this.color = new Uint16Array(frame.buffer, start, pixels)
     this.cover = new Uint16Array(frame.buffer, start + pixels * 2, pixels)
-    this.near = new Int32Array(frame.buffer, start + pixels * 4, 128)
-    this.far = new Int32Array(frame.buffer, start + pixels * 4 + 512, 128)
+    this.lefts = new Int32Array(frame.buffer, start + pixels * 4, 128)
+    this.rights = new Int32Array(frame.buffer, start + pixels * 4 + 512, 128)
     this.place = new Int32Array(frame.buffer, start + pixels * 4 + 1024, 2)
     this.left = this.place[0]
     this.top = this.place[1]
@@ -72,15 +72,15 @@ class Brush {
   // The rows touched by a shape, and the cells touched in each.
   y0: i32 = boatHeight
   y1: i32 = 0
-  near = new Int32Array(128)
-  far = new Int32Array(128)
+  lefts = new Int32Array(128)
+  rights = new Int32Array(128)
   // Whether the hand-written passes do it.
   native = false
   // 1024 over an opacity, rounded up: ink on nothing is all ink.
   shares = new Int32Array(64)
 
   constructor() {
-    this.near.fill(stride)
+    this.lefts.fill(stride)
     for (let n: i32 = 1; n < 64; n++) {
       this.shares[n] = Math.ceil(1024 / n)
     }
@@ -135,7 +135,7 @@ class Brush {
       return
     }
 
-    const { cells, far, near } = this
+    const { cells, rights, lefts } = this
     const turn: i32 = ay < by ? 1 : -1
     const low: i32 = ay < by ? by : ay
     const wide: f32 = bx - ax
@@ -164,8 +164,8 @@ class Brush {
       const at: i32 = (row * stride + first) & inside
       const whole: i32 = part << 8
 
-      near[row & rows] = first < near[row & rows] ? first : near[row & rows]
-      far[row & rows] = last + 2 > far[row & rows] ? last + 2 : far[row & rows]
+      lefts[row & rows] = first < lefts[row & rows] ? first : lefts[row & rows]
+      rights[row & rows] = last + 2 > rights[row & rows] ? last + 2 : rights[row & rows]
       if (first === last) {
         const past: i32 = (part * ((l & 65535) + (r & 65535))) >> 9
 
@@ -219,14 +219,14 @@ class Brush {
       return
     }
 
-    const { cells, far, near, shares } = this
+    const { cells, rights, lefts, shares } = this
     const { color, cover } = picture
     const last: i32 = this.y1
     const whole: i32 = (ink | (ink >>> 16)) & 0xffff
 
     for (let y: i32 = this.y0; y < last; y++) {
-      const from: i32 = near[y & rows]
-      const past: i32 = far[y & rows]
+      const from: i32 = lefts[y & rows]
+      const past: i32 = rights[y & rows]
       const to: i32 = past < boatWidth ? past : boatWidth
       const first: i32 = y * stride
       const start: i32 = y * boatWidth
@@ -265,10 +265,10 @@ class Brush {
 
       cells[(first + boatWidth) & inside] = 0
       cells[(first + boatWidth + 1) & inside] = 0
-      picture.near[y & rows] = picture.near[y & rows] < from ? picture.near[y & rows] : from
-      picture.far[y & rows] = picture.far[y & rows] > to ? picture.far[y & rows] : to
-      near[y & rows] = stride
-      far[y & rows] = 0
+      picture.lefts[y & rows] = picture.lefts[y & rows] < from ? picture.lefts[y & rows] : from
+      picture.rights[y & rows] = picture.rights[y & rows] > to ? picture.rights[y & rows] : to
+      lefts[y & rows] = stride
+      rights[y & rows] = 0
     }
 
     this.y0 = boatHeight
@@ -352,18 +352,18 @@ export class Boat {
 
   // Clears what the last picture in this memory covered.
   wipe() {
-    const { cover, far, near } = this.picture
+    const { cover, rights, lefts } = this.picture
 
     for (let y: i32 = 0; y < boatHeight; y++) {
       const row: i32 = y * boatWidth
-      const end: i32 = row + far[y & rows]
+      const end: i32 = row + rights[y & rows]
 
-      for (let at: i32 = row + near[y & rows]; at < end; at++) {
+      for (let at: i32 = row + lefts[y & rows]; at < end; at++) {
         cover[at & inside] = 0
       }
 
-      near[y & rows] = boatWidth
-      far[y & rows] = 0
+      lefts[y & rows] = boatWidth
+      rights[y & rows] = 0
     }
   }
 

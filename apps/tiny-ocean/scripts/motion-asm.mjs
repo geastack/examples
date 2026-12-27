@@ -43,7 +43,16 @@ function layout(file, letter) {
 
 const O = layout('ocean_water.h', 'O')
 const M = layout('ocean_motion.h', 'M')
-const scene = new Scene('1548', 'TUE, DEC 22', 24, pace)
+// A display's width and height, then the radius of its corners or -1 if round.
+const display = process.argv.find((text) => text.startsWith('--display='))?.slice(10)
+const { Bezel } = await import('../ocean/bezel.ts')
+const scene = new Scene(
+  '1548',
+  'TUE, DEC 22',
+  24,
+  pace,
+  new Bezel(...(display ?? '466x466:-1').split(/[x:]/).map(Number)),
+)
 const { water } = scene
 const machine = new Machine(parseAssembly(preprocess('native/ocean_motion.S')), {
   bytes: 1 << 20,
@@ -66,6 +75,9 @@ const fractions = {
   BOAT_VY: 'boatVy',
   ROLL: 'roll',
   SPIN: 'spin',
+  HOME: 'home',
+  PORT: 'port',
+  STARBOARD: 'starboard',
 }
 const farthest = new Map()
 const places = new Map()
@@ -129,6 +141,16 @@ function fill() {
     ['FRAME', scene.frame],
   ]) {
     view.setInt32(call + O[name], place(array), true)
+  }
+
+  for (const [name, field] of [
+    ['ACROSS', 'across'],
+    ['DOWN', 'down'],
+    ['CELLS', 'cells'],
+    ['CENTER_X', 'centerX'],
+    ['CENTER_Y', 'centerY'],
+  ]) {
+    view.setInt32(call + O[name], water[field], true)
   }
 
   view.setInt32(call + O.TICK, water.tick, true)

@@ -16,6 +16,8 @@ export class Speaker {
     const context = new AudioContext({ sampleRate: rate })
 
     this.context = context
+    // The sea starts silent: two quick taps let it be heard.
+    await context.suspend()
     await context.audioWorklet.addModule(new URL('./surf.worklet.ts', import.meta.url))
     if (this.context === null) {
       return
@@ -45,6 +47,19 @@ export class Speaker {
     if (this.surf !== null) {
       this.surf.port.postMessage(words.buffer, [words.buffer])
     }
+  }
+
+  // Silences the sea, or lets it be heard again.
+  toggle() {
+    const context = this.context
+
+    if (context === null || context.state === 'closed') {
+      return
+    }
+
+    const turned = context.state === 'running' ? context.suspend() : context.resume()
+
+    turned.catch((error: Error) => console.log('Ocean sound ' + error.message))
   }
 
   close() {

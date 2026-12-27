@@ -7,13 +7,11 @@
 
     .section .text.ocean, "ax", @progbits
 
-#define CENTER 20480
 #define G_DEPTH 16640
-#define G_DRIFT_X 42240
-#define G_DRIFT_Y 55040
-// Where a picture has its drops and its bubbles, and how many at the most.
-#define DROPS 83456
-#define PEARLS 86016
+// Where a picture has its drops, after thirteen bytes for each cell, and its
+// bubbles after those, and how many at the most.
+#define DROPS 256
+#define PEARLS 2560
 #define MOST_DROPS 637
 #define MOST_PEARLS 64
 
@@ -26,8 +24,11 @@
 ocean_spray:
     entry a1, 64
     l32i a3, a2, O_FRAME
-    movi a4, DROPS
+    l32i a4, a2, O_CELLS
+    addx4 a5, a4, a4
+    addx8 a4, a4, a5
     add a3, a3, a4
+    addmi a3, a3, DROPS
     s32i a3, a1, 16
     l32i a4, a2, O_FLYING
     l32i a5, a2, O_FLIGHTS
@@ -45,8 +46,9 @@ ocean_spray:
     addx2 a8, a6, a8
     l16si a7, a7, 0
     l16si a8, a8, 0
-    movi a9, CENTER
+    l32i a9, a2, O_CENTER_X
     add a7, a7, a9
+    l32i a9, a2, O_CENTER_Y
     add a8, a8, a9
     movi a9, 40503
     mull a9, a6, a9
@@ -65,8 +67,8 @@ ocean_spray:
     add a13, a13, a8; \
     srai a12, a12, 9; \
     srai a13, a13, 9; \
-    addx4 a13, a13, a13; \
-    slli a13, a13, 4; \
+    l32i a5, a2, O_ACROSS; \
+    mull a13, a13, a5; \
     add a12, a12, a13; \
     l32i a13, a2, O_GRID; \
     extui a12, a12, 0, 13; \
@@ -173,13 +175,14 @@ ocean_bubbles:
     addx2 a10, a3, a10
     l16si a9, a9, 0
     l16si a10, a10, 0
-    movi a11, CENTER
+    l32i a11, a2, O_CENTER_X
+    l32i a12, a2, O_CENTER_Y
     add a9, a9, a11
-    add a10, a10, a11
+    add a10, a10, a12
+    l32i a13, a2, O_ACROSS
     srai a11, a9, 9
     srai a12, a10, 9
-    addx4 a12, a12, a12
-    slli a12, a12, 4
+    mull a12, a12, a13
     add a11, a11, a12
     l32i a12, a2, O_GRID
     addx2 a11, a11, a12
@@ -237,10 +240,11 @@ ocean_bubbles:
     wfr f8, a3
     movi a3, 0x3de147ae
     wfr f9, a3
-    movi a3, 40
-    float.s f10, a3, 0
-    movi a3, 0x44bc78cd
-    wfr f11, a3
+    l32i a3, a2, O_CENTER_X
+    float.s f10, a3, 9
+    lsi f11, a2, O_PEARL_REACH
+    lsi f14, a2, O_PEARL_BOX_X
+    lsi f15, a2, O_PEARL_BOX_Y
     movi a3, 60
     float.s f12, a3, 0
     lsi f13, a2, O_PACE
@@ -249,10 +253,15 @@ ocean_bubbles:
     l32i a6, a2, O_PEARL_R
     l32i a7, a2, O_PEARL_AGE
     l32i a8, a2, O_GRID
-    movi a9, G_DRIFT_X
-    add a9, a8, a9
+    // The drift across lies four bytes a cell after the depths, and the one
+    // down two more.
+    l32i a9, a2, O_CELLS
     movi a10, G_DEPTH
     add a10, a8, a10
+    slli a11, a9, 1
+    s32i a11, a1, 20
+    addx4 a9, a9, a10
+    l32i a8, a2, O_ACROSS
     addi a3, a15, -1
 .Lbubbles_move:
     addx4 a11, a3, a4
@@ -263,14 +272,14 @@ ocean_bubbles:
     lsi f2, a13, 0
     trunc.s a13, f0, 0
     trunc.s a14, f1, 0
-    addx4 a14, a14, a14
-    slli a14, a14, 4
+    mull a14, a14, a8
     add a13, a13, a14
     addx2 a13, a13, a9
     l16si a14, a13, 0
-    addmi a13, a13, G_DRIFT_Y - G_DRIFT_X
-    l16si a13, a13, 0
     float.s f3, a14, 0
+    l32i a14, a1, 20
+    add a13, a13, a14
+    l16si a13, a13, 0
     float.s f4, a13, 0
     mul.s f3, f3, f8
     mul.s f4, f4, f8
@@ -286,19 +295,31 @@ ocean_bubbles:
     ssi f0, a11, 0
     sub.s f6, f0, f10
     ssi f1, a12, 0
-    sub.s f7, f1, f10
     ssi f5, a13, 0
+    l32i a13, a2, O_CENTER_Y
+    float.s f3, a13, 9
+    sub.s f7, f1, f3
+    olt.s b0, f12, f5
+    bt b0, .Lbubbles_gone
+    // How far past the box that the corners of the glass are drawn around.
+    movi a13, 0
+    wfr f5, a13
+    abs.s f6, f6
+    abs.s f7, f7
+    sub.s f6, f6, f14
+    sub.s f7, f7, f15
+    olt.s b0, f6, f5
+    movt.s f6, f5, b0
+    olt.s b0, f7, f5
+    movt.s f7, f5, b0
     mul.s f6, f6, f6
     mul.s f7, f7, f7
-    olt.s b0, f12, f5
     add.s f6, f6, f7
-    bt b0, .Lbubbles_gone
     olt.s b0, f11, f6
     bt b0, .Lbubbles_gone
     trunc.s a13, f0, 0
     trunc.s a14, f1, 0
-    addx4 a14, a14, a14
-    slli a14, a14, 4
+    mull a14, a14, a8
     add a13, a13, a14
     addx2 a13, a13, a10
     l16si a13, a13, 0
@@ -330,8 +351,11 @@ ocean_bubbles:
     movi a3, 96
     float.s f9, a3, 0
     l32i a8, a2, O_FRAME
-    movi a9, PEARLS
+    l32i a9, a2, O_CELLS
+    addx4 a11, a9, a9
+    addx8 a9, a9, a11
     add a8, a8, a9
+    addmi a8, a8, DROPS + PEARLS
     movi a9, 9363
     movi a10, 4370
     movi a6, 8191

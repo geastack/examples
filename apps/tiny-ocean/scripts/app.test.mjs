@@ -14,7 +14,7 @@ const root = fileURLToPath(new URL('../ocean/', import.meta.url))
 const size = 466
 
 // Both sides of the app load their modules from scratch, each into its own realm.
-function setup(width) {
+function setup(width, height = width, corners = 0) {
   const queue = []
   const clock = { now: 1000 }
   const sensor = {
@@ -48,6 +48,8 @@ function setup(width) {
     constructor({ sampleRate }) {
       assert.equal(sampleRate, 24000)
       sound.open++
+      sound.context = this
+      this.state = 'running'
       this.destination = {}
       this.audioWorklet = {
         addModule: async (url) => {
@@ -60,7 +62,16 @@ function setup(width) {
       }
     }
 
+    async suspend() {
+      this.state = 'suspended'
+    }
+
+    async resume() {
+      this.state = 'running'
+    }
+
     async close() {
+      this.state = 'closed'
       sound.open--
       sound.process = null
     }
@@ -79,6 +90,10 @@ function setup(width) {
       this.connect = () => {
         sound.process = () => {
           const samples = new Float32Array(128)
+
+          if (sound.context.state !== 'running') {
+            return
+          }
 
           assert.ok(processor.process([], [[samples]]))
           sound.played.push(...samples)
@@ -134,10 +149,10 @@ function setup(width) {
           oceanLend: passOn,
           oceanReclaim: passOn,
           oceanReady: () => 1,
-          window: { innerWidth: width },
+          oceanCorners: () => corners,
+          window: { innerWidth: width, innerHeight: height },
           oceanLayBy: passOn,
           oceanPaint: passOn,
-          oceanLens: passOn,
         },
         { filename: file },
       )
@@ -196,23 +211,21 @@ function sail(frames, act, options) {
 function launch(
   frames,
   act = () => {},
-  { width = size, up = false, exact = false, again = false } = {},
+  { width = size, height = width, corners = 0, up = false, exact = false, again = false } = {},
 ) {
-  const app = setup(width)
-  // A worker that paints is asked for a picture two pictures before it is due.
-  const early = width === size ? 0 : 66
-  const picture = new Uint16Array(width * width)
+  const app = setup(width, height, corners)
+  // Every display has its picture painted here, in its own pixels.
+  const picture = new Uint16Array(width * height)
   let drawn = 0
 
   app.picture = picture
   app.drawn = () => drawn
-  app.clock.now += early
   app.ocean.openOcean({
     beginBatch() {},
     endBatch() {},
     drawRows(paint, changed) {
       const whole = !exact || drawn === 0 || (again && drawn === frames - 1)
-      const spans = !whole ? [0, 2, 4, 6].map((n) => changed.slice(n, n + 2)) : [[0, width]]
+      const spans = !whole ? [0, 2, 4, 6].map((n) => changed.slice(n, n + 2)) : [[0, height]]
 
       drawn++
       for (const [from, to] of up ? spans.reverse() : spans) {
@@ -227,7 +240,7 @@ function launch(
   })
   // From the worker its ripples; to it the numerals the water breaks against,
   // the light that falls past them, and the three frames it fills.
-  assert.equal(app.queue.length, width === size ? 6 : 4)
+  assert.equal(app.queue.length, 7)
   assert.ok(app.sensor.open)
 
   function draw(i) {
@@ -236,7 +249,7 @@ function launch(
     }
 
     act(i, app)
-    app.clock.now = 1033 + early + i * 33
+    app.clock.now = 1033 + i * 33
     app.ocean.drawOcean()
     assert.equal(drawn, i + 1)
     // The frame that left the screen went straight back to the water.
@@ -271,10 +284,31 @@ async function hear(frames, act, options) {
 
 const mean = (levels) => levels.reduce((sum, x) => sum + x, 0) / levels.length
 
+// The sea starts silent. This lets it be heard as soon as its speaker is open,
+// as two quick taps do, but without their strikes on the water; then `act`
+// goes on.
+const aloud =
+  (act = () => {}) =>
+  (i, app) => {
+    if (app.sound.context?.state === 'suspended') {
+      app.sound.context.resume()
+    }
+
+    return act(i, app)
+  }
+
+test('starts silent, with its speaker open', async () => {
+  const { app, levels } = await hear(8)
+
+  assert.equal(app.sound.open, 1)
+  assert.equal(app.sound.context.state, 'suspended')
+  assert.ok(levels.every((level) => level === 0))
+})
+
 test('is heard: a calm sea softly, a tap at once, and nothing once it closes', async () => {
   const frames = 50
   const tap = 30
-  const calm = await hear(frames)
+  const calm = await hear(frames, aloud())
 
   assert.equal(calm.app.sound.open, 1)
   assert.equal(calm.levels[0], 0)
@@ -282,7 +316,7 @@ test('is heard: a calm sea softly, a tap at once, and nothing once it closes', a
   assert.ok(mean(calm.levels.slice(tap)) < 0.1)
   const tapped = await hear(
     frames,
-    (i, { ocean }) => i === tap && ocean.touchOcean(233, 300, false),
+    aloud((i, { ocean }) => i === tap && ocean.touchOcean(233, 300, false)),
   )
 
   assert.deepEqual(tapped.levels.slice(0, tap), calm.levels.slice(0, tap))
@@ -292,17 +326,38 @@ test('is heard: a calm sea softly, a tap at once, and nothing once it closes', a
   assert.equal(tapped.app.sound.process, null)
 })
 
-test('is heard on a fitted display too, louder the rougher the sea', async () => {
+test('is heard on a smaller display too, louder the rougher the sea', async () => {
   const frames = 44
   const turned = 20
   const [calm, rough] = [0, 3].map((clicks) =>
-    hear(frames, (i, { ocean }) => i === turned && ocean.turnOcean(clicks), { width: 360 }),
+    hear(
+      frames,
+      aloud((i, { ocean }) => i === turned && ocean.turnOcean(clicks)),
+      { width: 360 },
+    ),
   )
   const loud = async (sea) => mean((await sea).levels.slice(turned + 5))
   const quiet = await loud(calm)
 
   assert.ok(quiet > 0.005)
   assert.ok((await loud(rough)) > 1.5 * quiet, `${await loud(rough)} after ${quiet}`)
+})
+
+test('two quick taps let the sea be heard, and two more silence it again', async () => {
+  const { levels } = await hear(12, (i, { ocean }) => {
+    // The second tap lands a little beside the first, as a finger does.
+    if (i === 3 || i === 7) {
+      ocean.touchOcean(200, 240, false)
+      ocean.releaseOcean()
+    } else if (i === 4 || i === 8) {
+      ocean.touchOcean(215, 252, false)
+      ocean.releaseOcean()
+    }
+  })
+
+  assert.ok(levels.slice(0, 4).every((level) => level === 0))
+  assert.ok(levels.slice(5, 8).every((level) => level > 0))
+  assert.ok(levels.slice(8).every((level) => level === 0))
 })
 
 test('sails on without a speaker', async () => {
@@ -395,7 +450,7 @@ test('a long press switches engines; a tap or a drag does not', () => {
     }
   })
 
-  // The same goes for a display that the picture is fitted to.
+  // The same goes for a display of another size.
   assert.ok(sail(frames, press(1, 25), { width: 360 }).assemblyCalls() > 0)
   assert.ok(calls > 0)
   assert.equal(back.assemblyCalls(), calls)
@@ -409,49 +464,121 @@ test('a long press switches engines; a tap or a drag does not', () => {
   }
 })
 
-test('fits a narrower display, whichever end of it comes first', () => {
+test('fills a display that is not round, out to its corners', () => {
+  const frames = 40
+  const lit = (picture, width, x0, y0, x1, y1) => {
+    let count = 0
+
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        count += picture[y * width + x] !== 0 ? 1 : 0
+      }
+    }
+
+    return count / ((x1 - x0) * (y1 - y0))
+  }
+
+  // Taller than wide, with rounded corners: the sea reaches every edge.
+  const tall = sail(frames, undefined, { width: 410, height: 502, corners: 63, exact: true })
+
+  assert.ok(lit(tall.picture, 410, 0, 0, 410, 502) > 0.95)
+  // Shown pixel for pixel, the dial darkens to black towards its edge above
+  // the water, as the round one does.
+  assert.ok(lit(tall.picture, 410, 1, 300, 4, 430) > 0.9)
+  assert.ok(lit(tall.picture, 410, 406, 300, 409, 430) > 0.9)
+  assert.ok(lit(tall.picture, 410, 100, 496, 310, 500) > 0.9)
+  assert.equal(lit(tall.picture, 410, 0, 0, 12, 12), 0)
+  assert.equal(lit(tall.picture, 410, 398, 490, 410, 502), 0)
+
+  // Wider than the widest sea, which has 80 cells: that sea in the middle, as
+  // tall as the display, and nothing beside it.
+  const wide = sail(frames, undefined, { width: 502, height: 410, corners: 40, exact: true })
+
+  assert.equal(lit(wide.picture, 502, 0, 0, 18, 410), 0)
+  assert.equal(lit(wide.picture, 502, 484, 0, 502, 410), 0)
+  assert.ok(lit(wide.picture, 502, 24, 60, 478, 350) > 0.99)
+
+  // A round display that is not square keeps its dial, in the middle.
+  const round = sail(frames, undefined, { width: 410, height: 502, corners: -1, exact: true })
+  const dial = sail(frames, undefined, { width: 410, exact: true })
+
+  // Its picture is 72 cells tall, 418 rows, of which the glass shows 410.
+  assert.equal(lit(round.picture, 410, 0, 0, 410, 42), 0)
+  assert.equal(lit(round.picture, 410, 0, 460, 410, 502), 0)
+  for (let y = 0; y < 410; y++) {
+    for (let x = 0; x < 410; x++) {
+      assert.equal(round.picture[(y + 46) * 410 + x], dial.picture[y * 410 + x], `${x},${y}`)
+    }
+  }
+})
+
+test('paints a narrower display in its own pixels, whichever end of it comes first', () => {
   const frames = 40
   const width = 360
-  const whole = sail(frames, undefined, { exact: true }).picture
   const down = sail(frames, undefined, { width, exact: true }).picture
   const up = sail(frames, undefined, { width, up: true, exact: true }).picture
   // The display may ask for all of it at any time.
   const again = sail(frames, undefined, { width, exact: true, again: true }).picture
-
-  const channels = (color) => [color >> 11, (color >> 5) & 63, color & 31]
   const middle = width / 2
   let compared = 0
+  let lit = 0
+  let wet = 0
+  const fresh = new Set()
 
   for (let y = 0; y < width; y++) {
     for (let x = 0; x < width; x++) {
-      if (Math.hypot(x + 0.5 - middle, y + 0.5 - middle) > middle) {
+      // A pixel or two inside the glass: its very edge may hold anything.
+      if (Math.hypot(x + 0.5 - middle, y + 0.5 - middle) > middle - 2) {
         continue
       }
 
-      assert.equal(up[y * width + x], down[y * width + x], `${x},${y}`)
-      assert.equal(again[y * width + x], down[y * width + x], `${x},${y} again`)
-      // Between the four pixels around the same place in the whole picture.
-      const px = Math.max(0, Math.min(size - 1.01, ((x + 0.5) * size) / width - 0.5))
-      const py = Math.max(0, Math.min(size - 1.01, ((y + 0.5) * size) / width - 0.5))
-      const at = Math.floor(py) * size + Math.floor(px)
-      const [a, b, c, d] = [at, at + 1, at + size, at + size + 1].map((i) => channels(whole[i]))
-      const got = channels(down[y * width + x])
+      const color = down[y * width + x]
 
-      for (let n = 0; n < 3; n++) {
-        const above = a[n] + (b[n] - a[n]) * (px % 1)
-        const below = c[n] + (d[n] - c[n]) * (px % 1)
-        const wanted = above + (below - above) * (py % 1)
-
-        // Weights are rounded to 1/32 and values down; green has twice the steps.
-        assert.ok(
-          Math.abs(got[n] - wanted) < (n === 1 ? 6 : 3),
-          `${x},${y}: ${got[n]} for ${wanted}`,
-        )
+      assert.equal(up[y * width + x], color, `${x},${y}`)
+      // Rows of water that rest for a frame keep the picture before this one,
+      // and show this one when the display asks for them anyway.
+      if (again[y * width + x] !== color) {
+        fresh.add(y)
       }
 
       compared++
+      lit += color !== 0 ? 1 : 0
+      wet += y > 300 && (color & 31) > color >> 11 ? 1 : 0
     }
   }
 
-  assert.ok(compared > 100_000)
+  assert.ok(compared > 95_000)
+  // One band of them, in the water.
+  assert.ok(fresh.size > 0 && fresh.size < width / 4, `${fresh.size} rows`)
+  assert.ok(Math.min(...fresh) > middle)
+  assert.equal(Math.max(...fresh) - Math.min(...fresh) + 1, fresh.size)
+  // A sea of its own rather than the larger one made smaller: lit all over, with
+  // water along the bottom.
+  assert.ok(lit > 0.97 * compared, `${lit} of ${compared} lit`)
+  assert.ok(wet > 8000, `${wet} wet pixels`)
+  assert.ok(new Set(down).size > 400)
+})
+
+test('a round display wider than the widest sea shows that sea and black around it', () => {
+  const width = 480
+  const { picture } = sail(30, undefined, { width, exact: true })
+  let past = 0
+  let lit = 0
+  let inside = 0
+
+  for (let y = 0; y < width; y++) {
+    for (let x = 0; x < width; x++) {
+      const far = Math.hypot(x + 0.5 - width / 2, y + 0.5 - width / 2)
+
+      if (far > 234.5) {
+        past += picture[y * width + x] !== 0 ? 1 : 0
+      } else if (far < 228) {
+        inside++
+        lit += picture[y * width + x] !== 0 ? 1 : 0
+      }
+    }
+  }
+
+  assert.equal(past, 0)
+  assert.ok(lit > 0.97 * inside, `${lit} of ${inside} lit`)
 })

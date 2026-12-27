@@ -1,4 +1,4 @@
-// Binds what boat.ts, lens.ts, ocean.ts, shade.ts, water.ts and water.worker.ts declare to
+// Binds what boat.ts, ocean.ts, shade.ts, water.ts and water.worker.ts declare to
 // native/ocean_native.h.
 import { fileURLToPath } from 'node:url'
 import { inertPluginInstance } from '@geastack/compiler/plugin'
@@ -12,9 +12,9 @@ const functions = {
   oceanLend: 'gea::host::ocean_native::lend',
   oceanReclaim: 'gea::host::ocean_native::reclaim',
   oceanReady: 'gea::host::ocean_native::ready',
+  oceanCorners: 'gea::host::ocean_native::corners',
   oceanLayBy: 'gea::host::ocean_native::layBy',
   oceanPaint: 'gea::host::ocean_native::paint',
-  oceanLens: 'gea::host::ocean_native::lens',
 }
 
 export const geatscPlugin = () => ({

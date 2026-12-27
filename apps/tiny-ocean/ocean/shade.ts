@@ -1,19 +1,7 @@
 import { Simd } from '@geastack/core'
 import { Picture, boatHeight, boatWidth } from './boat'
-import {
-  type Face,
-  type Numerals,
-  bandRows,
-  bandTop,
-  half,
-  secondColumns,
-  secondLeft,
-  secondRows,
-  secondTop,
-  size,
-  sway,
-} from './face'
-import { N, beamAt, boatAt, dropsAt, laidAt, lightPlane, pearlsAt, plane } from './water'
+import { type Face, type Numerals, bandRows, secondColumns, secondRows, sway } from './face'
+import { type Layout, beamAt, calmRow, lightPlane } from './water'
 
 // Lights the water and lays it over the dial, a few rows at a time.
 //
@@ -35,8 +23,9 @@ const mask: i32 = 0x07e0f81f
 
 // The same painter written by hand for the vector unit, native/ocean_paint.S.
 // Returns how many rows it painted: all of them, or none if it could not. The
-// last four say where the boat, the drops, the bubbles and the rows that were
-// shaded ahead start in a frame.
+// four after the rows say where the boat, the drops, the bubbles and the rows
+// that were shaded ahead start in a frame, and the last where in `out` the first
+// row starts.
 declare function oceanPaint(
   shade: Shade,
   out: Uint16Array,
@@ -46,6 +35,7 @@ declare function oceanPaint(
   drops: i32,
   pearls: i32,
   laid: i32,
+  origin: i32,
 ): i32
 
 // Rows of blocks shaded in one go, and how many are kept: those, and the last one
@@ -61,13 +51,13 @@ const stretch: i32 = 5
 // Half the brightness of each cell: how much of ripple a, of ripple b and of the
 // bright lines goes into it, and what is there without them. Two more are for
 // shallow or foamy water only.
-const mixSize: i32 = N * N
+// One after the other, each as long as there are cells.
 const rippleMix: i32 = 0
-const glintMix: i32 = mixSize
-const causticMix: i32 = 2 * mixSize
-const calmMix: i32 = 3 * mixSize
-const frothMix: i32 = 4 * mixSize
-const speckMix: i32 = 5 * mixSize
+const glintMix: i32 = 1
+const causticMix: i32 = 2
+const calmMix: i32 = 3
+const frothMix: i32 = 4
+const speckMix: i32 = 5
 
 // A slot of 360 lanes for each value of the samples in flight. They are handed on
 // as soon as their value has been used.
@@ -104,11 +94,19 @@ const lineWidth: i32 = 256
 const pad: i32 = 2
 const blockSize: i32 = 3 * lineWidth
 
-// No tiles from the tenth on.
+// No tiles from the tenth on: a row has ten at the most.
 const nothing: i32 = 0x0a0a
 
 export class Shade {
   face: Face
+  // Where everything lies in a frame, and the cells: how many in a row, how
+  // many rows, and all of them.
+  layout: Layout
+  across: i32
+  down: i32
+  cells: i32
+  // The height of the picture.
+  tall: i32
   boat: Picture | null = null
   // Whether the hand-written painter does it.
   native = false
@@ -121,10 +119,10 @@ export class Shade {
   frame: Int32Array = new Int32Array(0)
   bytes: Uint8Array = new Uint8Array(0)
   // The last cell of the last row has one beside it and a row below it too.
-  mixed = new Uint8Array(6 * mixSize + N + 16)
+  mixed: Uint8Array
   // The picture each row was last mixed for.
   picture: i32 = 0
-  stirred = new Int32Array(N)
+  stirred: Int32Array
   // What the depth of the water does to six kinds of light.
   deep = new Int16Array(1536)
   // The same in pairs: the first kind and the second, and so on.
@@ -149,9 +147,9 @@ export class Shade {
   clear1: i32 = 0
   // The tiles of each row of cells that lie within the glass, and 255 for every
   // cell that some sample within it asks for.
-  lefts = new Int32Array(N)
-  rights = new Int32Array(N)
-  seen = new Uint8Array(N * N)
+  lefts: Int32Array
+  rights: Int32Array
+  seen: Uint8Array
   // What the cells of each row have, one bit for each: water that shows, too
   // little to hide what lies behind, too little above, and foam. No tile has
   // cells past the first 80, so that those stay empty.
@@ -172,11 +170,18 @@ export class Shade {
   // the lower rows take turns. These are the ones left out.
   rest0: i32 = 0
   rest1: i32 = 0
-  // The row of cells from which on they do.
-  awake: i32 = N
+  // The row of cells from which on they do, and the first that may.
+  awake: i32
+  still: i32
   lower: boolean = false
   // Rows of blocks with nothing but opaque water in them when last painted.
-  calm = new Uint8Array(N)
+  calm: Uint8Array
+  // How many pixels a row that is painted has, which column of the picture it
+  // starts with, and the pairs of pixels of the picture that it holds.
+  stride: i32
+  shift: i32
+  low: i32
+  high: i32
   // Middle of the seconds dot, in 1/16 pixel.
   dotX: i32 = 0
   dotY: i32 = 0
@@ -185,7 +190,26 @@ export class Shade {
   first = new Int32Array(64)
 
   constructor(face: Face) {
+    const bezel = face.bezel
+    const layout = face.layout
+    const N: i32 = layout.across
+    const rows: i32 = layout.down
+
     this.face = face
+    this.layout = layout
+    this.across = N
+    this.down = rows
+    this.cells = layout.cells
+    this.tall = face.tall
+    this.mixed = new Uint8Array(6 * layout.cells + N + 16)
+    this.stirred = new Int32Array(rows)
+    this.lefts = new Int32Array(rows)
+    this.rights = new Int32Array(rows)
+    this.seen = new Uint8Array(layout.cells)
+    this.awake = rows
+    // Ten rows below the calm sea.
+    this.still = (calmRow(bezel) | 0) + 10
+    this.calm = new Uint8Array(rows)
     this.sink()
     let seed: i32 = 5511
 
@@ -204,19 +228,33 @@ export class Shade {
       this.lanes[grainAt + 360 + i] = 256 - grain
     }
 
-    for (let j: i32 = 0; j < N; j++) {
-      // The widest of a block's rows is the one nearest the middle.
-      const dy: i32 = Math.max(0, Math.abs(12 * j - 468) - 6)
-      const span: i32 = Math.sqrt(Math.max(0, 217156 - dy * dy)) | 0
+    this.stride = bezel.stride
+    this.shift = bezel.shift
+    this.low = bezel.low
+    this.high = bezel.high
+    // Twice where the middle of the sea is in the grid, in pixels and in cells.
+    const amidX: i32 = bezel.twiceX + 14
+    const amidY: i32 = bezel.twiceY + 14
 
-      this.lefts[j] = most(0, ((464 - span) / 12) | 0) >> 3
-      this.rights[j] = (least(78, (((464 + span) / 12) | 0) + 1) >> 3) + 1
+    for (let j: i32 = 0; j < rows; j++) {
+      // The widest of a block's rows is the one nearest the middle.
+      const dy: i32 = Math.max(0, Math.abs(12 * j + 12 - amidY) - 6)
+      const span: i32 = bezel.first
+        ? Math.sqrt(Math.max(0, 217156 - dy * dy)) | 0
+        : (bezel.chord(dy / 12, 0, false) * 12) | 0
+
+      this.lefts[j] = most(0, ((amidX - 16 - span) / 12) | 0) >> 3
+      this.rights[j] = (least(N - 2, (((amidX - 16 + span) / 12) | 0) + 1) >> 3) + 1
       for (let i: i32 = 0; i < N; i++) {
-        const x: i32 = i * 2 - 79
-        const y: i32 = j * 2 - 79
+        const x: f32 = i * 2 + 1 - amidX / 6
+        const y: f32 = j * 2 + 1 - amidY / 6
 
         // Samples reach a cell and a half past the glass at most.
-        this.seen[j * N + i] = x * x + y * y > 6528 ? 0 : 255
+        this.seen[j * N + i] = (
+          bezel.first ? x * x + y * y > 6528 : bezel.room(x * 0.5, y * 0.5, 1.57) < 0
+        )
+          ? 0
+          : 255
       }
     }
   }
@@ -246,12 +284,18 @@ export class Shade {
   begin(frame: Int32Array, seconds: number) {
     const angle = (seconds * Math.PI) / 30
     const changed = this.changed
-    const boat = new Picture(frame, boatAt)
-    const dot: i32 = Math.round((233 - 201.16 * Math.cos(angle)) * 16)
+    const boat = new Picture(frame, this.layout.boatAt)
+    const sine = Math.sin(angle)
+    const cosine = Math.cos(angle)
+    // The dot goes round 31.84 pixels inside the edge.
+    const far = this.face.bezel.ray(sine, -cosine, 31.84)
+    // Around the middle of the dial, which may be above that of the picture.
+    const bezel = this.face.bezel
+    const dot: i32 = Math.round((bezel.midY - bezel.rise - far * cosine) * 16)
     const dot0: i32 = (least(dot, this.dotY) - 72) >> 4
     const dot1: i32 = ((most(dot, this.dotY) + 72) >> 4) + 1
 
-    this.dotX = Math.round((233 + 201.16 * Math.sin(angle)) * 16)
+    this.dotX = Math.round((bezel.midX + far * sine) * 16)
     this.dotY = dot
     this.boat = boat
     this.follow = -1
@@ -269,17 +313,18 @@ export class Shade {
     changed[0] = from
     changed[1] = this.rest0
     changed[2] = this.rest1
-    changed[3] = size
+    changed[3] = this.tall
     changed[4] = dot0
     changed[5] = least(dot1, from)
-    changed[6] = secondTop
-    changed[7] = least(secondTop + secondRows, from)
+    changed[6] = this.face.secondTop
+    changed[7] = least(this.face.secondTop + secondRows, from)
   }
 
   // Chooses the rows that rest, never the same ones twice in a row.
   relax(known: boolean) {
     const calm = this.calm
-    let deep: i32 = N - 2
+    const size: i32 = this.tall
+    let deep: i32 = this.down - 2
 
     while (deep > 0 && calm[deep - 1] !== 0) {
       deep--
@@ -287,7 +332,7 @@ export class Shade {
 
     // Some rows further down, a frame changes the picture by 1%. The upper part
     // is smaller, because the glass is wider there.
-    const from: i32 = most(deep + 4, 54) * 6
+    const from: i32 = most(deep + 4, this.still) * 6
     const middle: i32 = from + (((size - from) * 3) >> 4) * 2
 
     this.awake = (from / 6) | 0
@@ -312,8 +357,9 @@ export class Shade {
     const next = this.next
     const drops: i32 = frame[7]
     const pearls: i32 = frame[8]
+    const { dropsAt, pearlsAt } = this.layout
 
-    let top: i32 = size
+    let top: i32 = this.tall
 
     first.fill(-1)
     for (let n: i32 = 0; n < drops + pearls; n++) {
@@ -331,12 +377,20 @@ export class Shade {
 
   // Paints rows [y, y + rows) of the finished face in standard RGB565.
   // `words` is the same memory, two pixels at a time.
-  paint(out: Uint16Array, words: Int32Array, y: i32, rows: i32) {
+  // `origin` is where in `out` the first of those rows starts, in pixels.
+  paint(out: Uint16Array, words: Int32Array, y: i32, rows: i32, origin: i32 = 0) {
     const face = this.face
+    const { high, low, stride } = this
+    const { boatAt, dropsAt, laidAt, pearlsAt } = this.layout
+    // Where the first column of the picture would be, which may be outside.
+    const base: i32 = origin - this.shift
     // Water never reaches above the block holding the highest particle.
     const wet: i32 = (this.frame[0] - 2) * 6
 
-    if (this.native && oceanPaint(this, out, y, rows, boatAt, dropsAt, pearlsAt, laidAt) === rows) {
+    if (
+      this.native &&
+      oceanPaint(this, out, y, rows, boatAt, dropsAt, pearlsAt, laidAt, origin) === rows
+    ) {
       this.follow = y + rows
 
       return
@@ -354,24 +408,29 @@ export class Shade {
 
     for (let row: i32 = 0; row < rows; row++) {
       const line: i32 = y + row
-      const at: i32 = row * size
+      const at: i32 = base + row * stride
 
       if (line >= wet) {
         this.flood(out, words, at, line)
       } else {
-        this.dry(out, words, at, line, 0, half)
+        this.dry(out, words, at, line, low, high)
       }
     }
 
-    this.mark(out, y, rows, face)
-    this.sprinkle(out, y, rows, face)
-    this.seconds(out, y, rows, face)
+    this.mark(out, base, y, rows, face)
+    this.sprinkle(out, base, y, rows, face)
+    this.seconds(out, base, y, rows, face)
   }
 
   // The dial and the boat, in pairs of pixels from `from` to `to`.
   dry(out: Uint16Array, words: Int32Array, at: i32, line: i32, from: i32, to: i32) {
     const face = this.face
     const boat = this.boat
+    const { bandTop, half } = face
+
+    if (from >= to) {
+      return
+    }
 
     if (line >= bandTop && line < bandTop + bandRows) {
       copy(words, (at >> 1) + from, face.shown.words, (line - bandTop) * half + from, to - from)
@@ -386,8 +445,8 @@ export class Shade {
 
   lay(out: Uint16Array, at: i32, row: i32, boat: Picture, start: i32, end: i32) {
     const from: i32 = row * boatWidth
-    const x0: i32 = most(boat.near[row], start - boat.left)
-    const x1: i32 = least(boat.far[row], end - boat.left)
+    const x0: i32 = most(boat.lefts[row], start - boat.left)
+    const x1: i32 = least(boat.rights[row], end - boat.left)
 
     if (x0 < x1) {
       const { color, cover, left } = boat
@@ -416,17 +475,18 @@ export class Shade {
     const solid0: i32 = most((a >> 8) & 15, (b >> 8) & 15)
     const solid1: i32 = least(a >> 12, b >> 12)
 
-    if (solid0 < solid1) {
-      const left: i32 = most(0, solid0 * 24 - 2)
-      const right: i32 = least(half, solid1 * 24 - 2)
+    const { high, low } = this
+    const left: i32 = most(low, solid0 * 24 - 2)
+    const right: i32 = least(high, solid1 * 24 - 2)
 
-      this.dry(out, words, at, line, 0, left)
-      this.dry(out, words, at, line, right, half)
+    if (solid0 < solid1 && left < right) {
+      this.dry(out, words, at, line, low, left)
+      this.dry(out, words, at, line, right, high)
       this.shore(out, at, wet0, solid0, la, lb)
       this.shore(out, at, solid1, wet1, la, lb)
       Simd.enlarge565(out, at + left * 2, this.tone, la + left, lb + left, right - left)
     } else {
-      this.dry(out, words, at, line, 0, half)
+      this.dry(out, words, at, line, low, high)
       this.shore(out, at, wet0, wet1, la, lb)
     }
   }
@@ -437,8 +497,13 @@ export class Shade {
       return
     }
 
-    const left: i32 = most(0, from * 24 - 2)
-    const right: i32 = least(half, to * 24 - 2)
+    const left: i32 = most(this.low, from * 24 - 2)
+    const right: i32 = least(this.high, to * 24 - 2)
+
+    if (left >= right) {
+      return
+    }
+
     const start: i32 = at + left * 2
     // All three rows step off the vector unit's boundary together.
     const slip: i32 = start & 7
@@ -452,12 +517,12 @@ export class Shade {
   // rows ja and jb, but none that only pixels at rest would need.
   advance(ja: i32, jb: i32, line: i32) {
     const from: i32 = this.block < ja - 1 ? ja : this.block + 1
-    const end: i32 = line < this.rest0 ? this.rest0 : size
+    const end: i32 = line < this.rest0 ? this.rest0 : this.tall
     const to: i32 = most(jb, least(from + batch - 1, (((end >> 1) + 2) / 3) | 0))
     // Nothing is above the first row, and nothing below the last. Water in the
     // row below fades into this one.
     const first: i32 = most(from, most(0, this.frame[0] - 2))
-    const last: i32 = least(to, N - 2)
+    const last: i32 = least(to, this.down - 2)
 
     this.block = to
     for (let j: i32 = from; j <= to; j++) {
@@ -493,11 +558,12 @@ export class Shade {
     }
 
     const { bytes, marks, seen } = this
+    const N: i32 = this.across
     const row: i32 = j * N
     const at: i32 = set * 96
-    const gases: i32 = plane(0) + row
-    const thick: i32 = plane(6) + row
-    const depths: i32 = plane(9) + row
+    const gases: i32 = this.layout.plane(0) + row
+    const thick: i32 = this.layout.plane(6) + row
+    const depths: i32 = this.layout.plane(9) + row
 
     for (let i: i32 = 0; i < N; i++) {
       const water: i32 = bytes[thick + i]
@@ -522,7 +588,7 @@ export class Shade {
       return
     }
 
-    for (let j: i32 = most(0, this.frame[0] - 2); j < N; j++) {
+    for (let j: i32 = most(0, this.frame[0] - 2); j < this.down; j++) {
       // A row of blocks takes from its own cells and from those below.
       if (j <= rest + 1 || j >= wake) {
         this.mix(j)
@@ -532,15 +598,23 @@ export class Shade {
 
   // How bright the water is in the row of cells from `row` on.
   mix(j: i32) {
+    const N: i32 = this.across
+    const cells: i32 = this.cells
     const row: i32 = j * N
 
     this.stirred[j] = this.picture
     const { bytes, deep, mixed } = this
     const sun = this.face.shown.sun
     const middle: i32 = row * 3 + N
-    const lenses: i32 = plane(5) + row
-    const churned: i32 = plane(8) + row
-    const depths: i32 = plane(9) + row
+    const ripples: i32 = rippleMix * cells + row
+    const glints: i32 = glintMix * cells + row
+    const caustics: i32 = causticMix * cells + row
+    const calms: i32 = calmMix * cells + row
+    const froths: i32 = frothMix * cells + row
+    const specks: i32 = speckMix * cells + row
+    const lenses: i32 = this.layout.plane(5) + row
+    const churned: i32 = this.layout.plane(8) + row
+    const depths: i32 = this.layout.plane(9) + row
 
     for (let i: i32 = 0; i < N; i++) {
       const d: i32 = bytes[depths + i]
@@ -553,26 +627,23 @@ export class Shade {
       const lean: i32 = Math.max(0, Math.min(241, ((bytes[lenses + i] * 887) >> 8) - 319))
       const ambient: i32 = (shine * lean + (deep[d] & 8191) * 128) >> 7
 
-      mixed[rippleMix + row + i] = (skin + 1) >> 1
-      mixed[glintMix + row + i] = Math.min(227, (shine * lit + skin * 4260 + 4096) >> 14)
+      mixed[ripples + i] = (skin + 1) >> 1
+      mixed[glints + i] = Math.min(227, (shine * lit + skin * 4260 + 4096) >> 14)
       // And so does moving water.
-      mixed[causticMix + row + i] = Math.min(
+      mixed[caustics + i] = Math.min(
         227,
         (shine * (bytes[churned + i] + 148) + skin * 8520 + 4096) >> 14,
       )
-      mixed[calmMix + row + i] = Math.min(
-        227,
-        (ambient * lit + beam * shone + skin * 6628 + 8192) >> 15,
-      )
+      mixed[calms + i] = Math.min(227, (ambient * lit + beam * shone + skin * 6628 + 8192) >> 15)
     }
 
-    const gases: i32 = plane(0) + row
+    const gases: i32 = this.layout.plane(0) + row
 
     for (let i: i32 = 0; i < N; i++) {
       const d: i32 = bytes[depths + i]
 
-      mixed[frothMix + row + i] = ((deep[d + 1024] & 1023) * bytes[gases + i] + 256) >> 10
-      mixed[speckMix + row + i] = ((deep[d + 1280] & 255) + 1) >> 1
+      mixed[froths + i] = ((deep[d + 1024] & 1023) * bytes[gases + i] + 256) >> 10
+      mixed[specks + i] = ((deep[d + 1280] & 255) + 1) >> 1
     }
   }
 
@@ -709,6 +780,8 @@ export class Shade {
     const cell: i32 = t0 * 8
     const count: i32 = tiles * 72
     const corner: i32 = (j * 3 - 2) * 256 + t0 * 24 - 2
+    const N: i32 = this.across
+    const cells: i32 = this.cells
     const place: i32 = j * N + cell
     const mixed = this.mixed
     const weight: i32 = this.frame[1] >> 2
@@ -717,8 +790,8 @@ export class Shade {
     for (let track: i32 = 0; track < 2; track++) {
       const drift: i32 = this.frame[2 + track]
 
-      this.spreadBytes(bytes, plane(track * 2 + 1) + place, s0, tiles)
-      this.spreadBytes(bytes, plane(track * 2 + 2) + place, s1, tiles)
+      this.spreadBytes(bytes, this.layout.plane(track * 2 + 1) + place, s0, tiles)
+      this.spreadBytes(bytes, this.layout.plane(track * 2 + 2) + place, s1, tiles)
       this.ride(
         (corner + ((drift >>> 16) & 0xff00) + ((drift >> 8) & 255)) & 65535,
         track === 0 ? s2 : s3,
@@ -727,14 +800,14 @@ export class Shade {
     }
 
     if (foamy) {
-      this.spreadBytes(bytes, plane(0) + place, s4, tiles)
+      this.spreadBytes(bytes, this.layout.plane(0) + place, s4, tiles)
     }
 
-    this.spreadBytes(mixed, rippleMix + place, s5, tiles)
-    this.spreadBytes(mixed, glintMix + place, s6, tiles)
-    this.spreadBytes(mixed, causticMix + place, s7, tiles)
-    this.spreadBytes(mixed, calmMix + place, s8, tiles)
-    this.spreadLight(bytes, plane(lightPlane) + j * N * 3 + cell, s9, tiles)
+    this.spreadBytes(mixed, rippleMix * cells + place, s5, tiles)
+    this.spreadBytes(mixed, glintMix * cells + place, s6, tiles)
+    this.spreadBytes(mixed, causticMix * cells + place, s7, tiles)
+    this.spreadBytes(mixed, calmMix * cells + place, s8, tiles)
+    this.spreadLight(bytes, this.layout.plane(lightPlane) + j * N * 3 + cell, s9, tiles)
     this.waves(weight, 32 - weight, count)
     this.glow(foamy ? s4 : zeroAt, count)
     this.spreadBytes(this.face.vignette, place, s11, tiles)
@@ -750,19 +823,19 @@ export class Shade {
     const on: i32 = (foam0 - t0) * 8
     const some: i32 = foam1 - foam0
 
-    this.spreadBytes(bytes, plane(6) + place + on, s5 + from, some)
-    this.spreadBytes(bytes, plane(9) + place + on, s6 + from, some)
-    this.spreadBytes(mixed, frothMix + place + on, s7 + from, some)
-    this.spreadBytes(mixed, speckMix + place + on, s8 + from, some)
+    this.spreadBytes(bytes, this.layout.plane(6) + place + on, s5 + from, some)
+    this.spreadBytes(bytes, this.layout.plane(9) + place + on, s6 + from, some)
+    this.spreadBytes(mixed, frothMix * cells + place + on, s7 + from, some)
+    this.spreadBytes(mixed, speckMix * cells + place + on, s8 + from, some)
     this.foam(from, to - from)
     if (ink0 < ink1) {
       const ink: i32 = (ink0 - t0) * 72
       const end: i32 = (ink1 - t0) * 72
       const under: i32 = place + (ink0 - t0) * 8
 
-      this.spreadBytes(bytes, plane(5) + under, s5 + ink, ink1 - ink0)
-      this.spreadBytes(bytes, plane(7) + under, s7 + ink, ink1 - ink0)
-      this.spreadBytes(bytes, plane(8) + under, s4 + ink, ink1 - ink0)
+      this.spreadBytes(bytes, this.layout.plane(5) + under, s5 + ink, ink1 - ink0)
+      this.spreadBytes(bytes, this.layout.plane(7) + under, s7 + ink, ink1 - ink0)
+      this.spreadBytes(bytes, this.layout.plane(8) + under, s4 + ink, ink1 - ink0)
       this.seek(corner - sway * 257, ink, end - ink)
       this.ink(ink, end - ink)
       this.dim(from, to - from)
@@ -788,6 +861,7 @@ export class Shade {
   // five sixths of the way. The results are 36 times as large.
   spreadBytes(bytes: Uint8Array, above: i32, out: i32, tiles: i32) {
     const lanes = this.lanes
+    const N: i32 = this.across
     const count: i32 = tiles * 8
 
     for (let i: i32 = 0; i < count; i++) {
@@ -825,6 +899,7 @@ export class Shade {
   // downwards, which makes it six times as large.
   spreadLight(bytes: Uint8Array, above: i32, out: i32, tiles: i32) {
     const lanes = this.lanes
+    const N: i32 = this.across
     const count: i32 = tiles * 8
 
     for (let i: i32 = 0; i < count; i++) {
@@ -1128,8 +1203,8 @@ export class Shade {
 
     Simd.interleave(tone, start + t0 * 24, lineWidth, this.lanes, s0, 8, 72, 24, 3, t1 - t0, 3)
     // The last cell of all had none to blend into: that is past the glass.
-    if (t1 === 10) {
-      for (let last: i32 = start + 237; last < start + blockSize; last += lineWidth) {
+    if (t1 * 8 === this.across) {
+      for (let last: i32 = start + t1 * 24 - 3; last < start + blockSize; last += lineWidth) {
         tone[last + 1] = tone[last]
         tone[last + 2] = tone[last]
       }
@@ -1137,9 +1212,9 @@ export class Shade {
   }
 
   // The minute marks lie over the water.
-  mark(out: Uint16Array, y: i32, rows: i32, face: Face) {
+  mark(out: Uint16Array, base: i32, y: i32, rows: i32, face: Face) {
     const marks = face.marks
-    const first: i32 = y * size
+    const first: i32 = y * this.stride - base
     const end: i32 = face.markRow[y + rows]
 
     for (let n: i32 = face.markRow[y]; n < end; n++) {
@@ -1156,25 +1231,68 @@ export class Shade {
   }
 
   // The seconds between their two rules, and the dot that circles the dial.
-  seconds(out: Uint16Array, y: i32, rows: i32, face: Face) {
+  seconds(out: Uint16Array, base: i32, y: i32, rows: i32, face: Face) {
+    const { secondLeft, secondTop } = face
     const from: i32 = Math.max(y, secondTop)
     const to: i32 = Math.min(y + rows, secondTop + secondRows)
 
     for (let line: i32 = from; line < to; line++) {
       const ink: i32 = (line - secondTop) * secondColumns
-      const at: i32 = (line - y) * size + secondLeft
+      const at: i32 = base + (line - y) * this.stride + secondLeft
 
       for (let x: i32 = 0; x < secondColumns; x++) {
         blend(out, at + x, x < 32 || x > 78 ? 0xe5ae : 0xff9a, face.second[ink + x])
       }
     }
 
-    disc(out, y, rows, this.dotX, this.dotY, 994, 32, 0xfd6a)
+    this.disc(out, base, y, rows, this.dotX, this.dotY, 994, 32, 0xfd6a)
+  }
+
+  // A soft disc: centre in 1/16 pixel, radius in 1/256 pixel, opacity of 32.
+  // `base` is where in `out` the picture's row `y` would start.
+  disc(
+    out: Uint16Array,
+    base: i32,
+    y: i32,
+    rows: i32,
+    cx: i32,
+    cy: i32,
+    radius: i32,
+    alpha: i32,
+    color: i32,
+  ) {
+    const reach: i32 = (radius >> 4) + 8
+    const y0: i32 = most(y, (cy - reach) >> 4)
+    const y1: i32 = least(y + rows - 1, (cy + reach) >> 4)
+    const x0: i32 = most(this.low * 2, (cx - reach) >> 4)
+    const x1: i32 = least(this.high * 2 - 1, (cx + reach) >> 4)
+    // Straightens distance around the radius, where the edge is.
+    const bend: i32 = (524288 / radius) | 0
+
+    for (let py: i32 = y0; py <= y1; py++) {
+      const dy: i32 = (py << 4) + 8 - cy
+
+      for (let px: i32 = x0; px <= x1; px++) {
+        const dx: i32 = (px << 4) + 8 - cx
+        const inside: i32 = 128 + (radius >> 1) - (((dx * dx + dy * dy) * bend) >> 12)
+
+        if (inside > 0) {
+          blend(
+            out,
+            base + (py - y) * this.stride + px,
+            color,
+            inside >= 256 ? alpha : (alpha * inside) >> 8,
+          )
+        }
+      }
+    }
   }
 
   // Airborne drops and rising bubbles, as small soft discs.
-  sprinkle(out: Uint16Array, y: i32, rows: i32, face: Face) {
+  sprinkle(out: Uint16Array, base: i32, y: i32, rows: i32, face: Face) {
     const frame = this.frame
+    const { dropsAt, pearlsAt } = this.layout
+    const { twiceX, twiceY } = face.bezel
     const drops: i32 = frame[7]
     const low: i32 = Math.max(0, y - 14) >> 3
     const high: i32 = Math.min(63, (y + rows + 3) >> 3)
@@ -1193,15 +1311,15 @@ export class Shade {
 
         if (n < drops) {
           const cx: i32 = (word >> 4) & 16383
-          const dx: i32 = (cx >> 3) - 466
-          const dy: i32 = (cy >> 3) - 466
+          const dx: i32 = (cx >> 3) - twiceX
+          const dy: i32 = (cy >> 3) - twiceY
           const glass: i32 = face.glass[((dx * dx + dy * dy) >> 7) & 2047] >> 3
           const lit: i32 = ((0x07e0e81f * glass) >>> 5) & mask
 
           // Radii from 0.43 to 1.48 pixels.
-          disc(out, y, rows, cx, cy, 109 + (word & 15) * 22, 28, lit | (lit >>> 16))
+          this.disc(out, base, y, rows, cx, cy, 109 + (word & 15) * 22, 28, lit | (lit >>> 16))
         } else {
-          disc(out, y, rows, (word >> 5) & 8191, cy, 190, word & 31, 0xcfdd)
+          this.disc(out, base, y, rows, (word >> 5) & 8191, cy, 190, word & 31, 0xcfdd)
         }
       }
     }
@@ -1242,37 +1360,4 @@ export function blend(out: Uint16Array, at: i32, color: i32, alpha: i32) {
     mask
 
   out[at] = mixed | (mixed >>> 16)
-}
-
-// Centre in 1/16 pixel, radius in 1/256 pixel, opacity of 32.
-export function disc(
-  out: Uint16Array,
-  y: i32,
-  rows: i32,
-  cx: i32,
-  cy: i32,
-  radius: i32,
-  alpha: i32,
-  color: i32,
-) {
-  const reach: i32 = (radius >> 4) + 8
-  const y0: i32 = Math.max(y, (cy - reach) >> 4)
-  const y1: i32 = Math.min(y + rows - 1, (cy + reach) >> 4)
-  const x0: i32 = Math.max(0, (cx - reach) >> 4)
-  const x1: i32 = Math.min(size - 1, (cx + reach) >> 4)
-  // Straightens distance around the radius, where the edge is.
-  const bend: i32 = (524288 / radius) | 0
-
-  for (let py: i32 = y0; py <= y1; py++) {
-    const dy: i32 = (py << 4) + 8 - cy
-
-    for (let px: i32 = x0; px <= x1; px++) {
-      const dx: i32 = (px << 4) + 8 - cx
-      const inside: i32 = 128 + (radius >> 1) - (((dx * dx + dy * dy) * bend) >> 12)
-
-      if (inside > 0) {
-        blend(out, (py - y) * size + px, color, inside >= 256 ? alpha : (alpha * inside) >> 8)
-      }
-    }
-  }
 }

@@ -38,7 +38,15 @@ const frames = Number(options.find((o) => o.startsWith('--frames='))?.slice(9) ?
 const board = new Board(
   compileWorker({
     folder: 'ocean',
-    sources: ['boat.ts', 'noise.ts', 'shape.ts', 'water.ts', 'water.worker.ts'],
+    sources: [
+      'bezel.ts',
+      'boat.ts',
+      'listen.ts',
+      'noise.ts',
+      'shape.ts',
+      'water.ts',
+      'water.worker.ts',
+    ],
     entry: 'water.worker.ts',
     plugins: ['native/plugin.mjs'],
     // Built without the storage a worker keeps apart from the app's, which the
@@ -143,7 +151,16 @@ if (options.includes('--names')) {
 
 // Sixtieths of a second that a step covers: 1 is 60 pictures a second.
 const pace = Number(options.find((o) => o.startsWith('--pace='))?.slice(7) ?? 1)
-const scene = new Scene('1548', 'TUE, DEC 22', 24, pace)
+// A display's width and height, then the radius of its corners or -1 if round.
+const { Bezel } = await import('../ocean/bezel.ts')
+const display = options.find((o) => o.startsWith('--display='))?.slice(10) ?? '466x466:-1'
+const scene = new Scene(
+  '1548',
+  'TUE, DEC 22',
+  24,
+  pace,
+  new Bezel(...display.split(/[x:]/).map(Number)),
+)
 const water = scene.water
 const withFrame = ['fields', 'spray', 'bubbles']
 const withBytes = ['fields', 'light']

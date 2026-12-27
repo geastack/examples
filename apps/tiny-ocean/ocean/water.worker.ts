@@ -1,8 +1,9 @@
 import { Accelerometer, type DedicatedWorkerGlobalScope, type MessageEvent } from '@geastack/core'
+import { Bezel, bezelWords } from './bezel'
 import { Boat, Picture, boatWords } from './boat'
 import { Ear } from './listen'
 import { Noise } from './noise'
-import { Water, boatAt, frameWords, laidAt, sunBytes, taps } from './water'
+import { Water, taps } from './water'
 
 // Shades the first rows of the picture, as many as the frame asks for, once the
 // water is done with the chip's memory. Returns how many. By hand, in
@@ -11,11 +12,23 @@ declare function oceanLayBy(water: Water, frame: Int32Array, at: i32): i32
 
 const scope: DedicatedWorkerGlobalScope = self
 
-const water = new Water(4)
-const boat = new Boat(new Picture(new Int32Array(boatWords), 0), water.sums)
-const ear = new Ear()
-// Seconds the water has moved for.
-let time = 0
+// The sea, once the face has said what display it is for.
+class Sea {
+  water: Water
+  boat: Boat
+  ear = new Ear()
+  // Seconds the water has moved for.
+  time = 0
+
+  // `wall` is the first row of samples that the numerals stand in.
+  constructor(bezel: Bezel, wall: i32) {
+    this.water = new Water(4, bezel)
+    this.water.wallTop = wall
+    this.boat = new Boat(new Picture(new Int32Array(boatWords), 0), this.water.sums)
+  }
+}
+
+let sea: Sea | null = null
 
 // The face needs its ripples before the first picture.
 sendRipples()
@@ -34,6 +47,19 @@ scope.onmessage = (event: MessageEvent) => {
   }
 
   const frame = new Int32Array(data)
+
+  if (frame.length === bezelWords) {
+    sea = new Sea(new Bezel(frame[0], frame[1], frame[2]), frame[3])
+
+    return
+  }
+
+  if (sea === null) {
+    return
+  }
+
+  const { boat, ear, water } = sea
+  const { boatAt, frameWords, laidAt, sunBytes } = water.layout
 
   // A new minute: the numerals the water breaks against, then the light they let
   // through.
@@ -60,12 +86,12 @@ scope.onmessage = (event: MessageEvent) => {
 
   water.native = frame[28] !== 0
   boat.brush.native = water.native
-  time += pace / 60
+  sea.time += pace / 60
   water.step(Math.max(-1, Math.min(1, tilt)), frame[2] / 65536, pace)
   const solved = performance.now()
 
   water.optics(frame, new Uint8Array(data))
-  boat.draw(new Picture(frame, boatAt), water.boatX, water.boatY, water.roll, time)
+  boat.draw(new Picture(frame, boatAt), water.boatX, water.boatY, water.roll, sea.time)
   ear.listen(water, frame)
   const lit = performance.now()
 

@@ -8,6 +8,22 @@
 
 #include "ocean_chip.h"
 
+namespace gea::host::ocean_native {
+
+// What the board says about the corners of its display: -1 for a round one, the
+// radius of rounded ones in its pixels, or 0 where it says nothing.
+inline std::int32_t corners() {
+#if defined(GEA_EMBEDDED_DISPLAY_ROUND) && GEA_EMBEDDED_DISPLAY_ROUND
+  return -1;
+#elif defined(GEA_EMBEDDED_DISPLAY_CORNER_RADIUS)
+  return GEA_EMBEDDED_DISPLAY_CORNER_RADIUS;
+#else
+  return 0;
+#endif
+}
+
+}  // namespace gea::host::ocean_native
+
 #ifndef OCEAN_ASSEMBLY
 
 // Another processor has the compiled passes only.
@@ -23,12 +39,12 @@ inline std::int32_t fill(const auto &...) { return 0; }
 inline std::int32_t lend(const auto &...) { return 0; }
 inline std::int32_t layBy(const auto &...) { return 0; }
 inline std::int32_t paint(const auto &...) { return 0; }
-inline std::int32_t lens(const auto &...) { return 0; }
 
 }  // namespace gea::host::ocean_native
 
 #else
 
+#include <algorithm>
 #include <atomic>
 #include <bit>
 #include <chrono>
@@ -77,21 +93,27 @@ struct OceanStrip {
   const void *laid;
   std::int32_t laidFrom;
   std::int32_t laidRows;
-};
-
-// In the order ocean_lens.S has them.
-struct OceanLens {
-  const std::uint16_t *above;
-  std::uint16_t *out;
-  std::int32_t *line;
-  const std::int32_t *before;
-  const std::int32_t *share;
-  std::int32_t near;
-  std::int32_t width;
+  std::int32_t reach;
+  std::int32_t stride;
   std::int32_t low;
+  std::int32_t high;
+  // The cells of the water, then where things are in the picture.
+  std::int32_t across;
+  std::int32_t down;
+  std::int32_t cells;
+  std::int32_t half;
+  std::int32_t band;
+  std::int32_t secondTop;
+  std::int32_t secondLeft;
+  std::int32_t twiceX;
+  std::int32_t twiceY;
 };
 
-extern "C" void ocean_lens(const OceanLens *row);
+// Where a row of the first watch's round glass ends, as ocean_dial counts, and
+// what stands for a glass that shows all of every row.
+constexpr std::int32_t kRoundReach = 219024;
+constexpr std::int32_t kWholeReach = 0x3fffffff;
+
 extern "C" const std::int16_t ocean_paint_constants[];
 extern "C" void ocean_paint(const OceanStrip *strip);
 extern "C" std::uint32_t ocean_lay_by(const OceanStrip *strip, std::int32_t first, std::int32_t rows, void *store, const void *tables,
@@ -155,48 +177,68 @@ inline std::int32_t refuse(const char *what, unsigned which = 0) {
   return 0;
 }
 
+// The grids the assembly is written for: rows of whole vectors, no more cells
+// than its masks reach.
+inline bool gridFits(std::int32_t across, std::int32_t down, std::int32_t cells) {
+  return across >= 32 && across <= 80 && (across & 15) == 0 && down >= 32 && down <= 86 && (down & 1) == 0 && cells == across * down;
+}
+
+// The lanes `chip` has, as water.ts works them out.
+inline std::size_t chipLanes(std::int32_t across, std::int32_t cells) {
+  return static_cast<std::size_t>(cells > 6500 ? 3 * cells + across + 1024 : std::max<std::int32_t>(16640, 2 * cells + 3752));
+}
+
 // The arrays of water.ts, where ocean_water.h wants them.
 template <typename Water>
 bool describe(const Water &water, std::int32_t (&call)[O_WORDS]) {
-  bool fits = true;
+  bool fits = gridFits(water->across, water->down, water->cells);
   const auto put = [&](int offset, const auto &array, std::size_t count) {
     fits = fits && holds(array, count);
     call[offset / 4] = static_cast<std::int32_t>(reinterpret_cast<std::intptr_t>(at(array)));
   };
-  constexpr std::size_t kCells = 80 * 80;
+  if (!fits) return false;
+  const std::int32_t across = water->across, down = water->down;
+  const std::size_t kCells = static_cast<std::size_t>(water->cells);
+  const std::size_t kAcross = static_cast<std::size_t>(across), kDown = static_cast<std::size_t>(down);
 
   put(O_X, water->x, 8192);
   put(O_Y, water->y, 8192);
   put(O_U, water->u, 8192);
   put(O_V, water->v, 8192);
   put(O_FOAM, water->foam, 8192);
-  put(O_CHIP, water->chip, 16552);
-  put(O_GRID, water->grid, 40320);
+  put(O_CHIP, water->chip, chipLanes(across, water->cells));
+  put(O_GRID, water->grid, 8320 + 5 * kCells);
   put(O_FACE_U, water->faceU, 8320);
   put(O_FACE_V, water->faceV, 8320);
   put(O_BASE_U, water->baseU, kCells);
   put(O_BASE_V, water->baseV, kCells);
   put(O_SHARE, water->share, 2048);
-  put(O_FACE_X, water->faceX, kCells + 80);
-  put(O_FACE_Y, water->faceY, kCells + 80);
+  put(O_FACE_X, water->faceX, kCells + kAcross);
+  put(O_FACE_Y, water->faceY, kCells + kAcross);
   put(O_ROOM, water->room, kCells);
   put(O_AIR, water->air, 8320);
   put(O_FOAMY, water->foamy, 128);
-  put(O_RAMP, water->ramp, 80);
-  put(O_WIND, water->wind, 80);
+  put(O_RAMP, water->ramp, kAcross);
+  put(O_WIND, water->wind, kAcross);
   put(O_RIMS, water->rims, 4096);
-  put(O_RIM_ROWS, water->rimRows, 160);
+  put(O_RIM_ROWS, water->rimRows, 2 * kDown);
   put(O_SHORE, water->shore, static_cast<std::size_t>(water->shores));
-  put(O_SHORE_ROWS, water->shoreRows, 160);
-  put(O_WHOLE, water->whole, 160);
-  put(O_SURFACE, water->surface, 80);
-  put(O_BOTTOM, water->bottom, 80);
-  put(O_SKIN, water->skin, 80);
+  put(O_SHORE_ROWS, water->shoreRows, 2 * kDown);
+  put(O_WHOLE, water->whole, 2 * kDown);
+  put(O_SURFACE, water->surface, kAcross);
+  put(O_BOTTOM, water->bottom, kAcross);
+  put(O_SKIN, water->skin, kAcross);
   put(O_WALL, water->wall, static_cast<std::size_t>(water->wallRows) * 256);
   put(O_FLYING, water->flying, 256);
   for (int offset : {O_X, O_Y, O_U, O_V, O_FOAM, O_CHIP, O_GRID, O_FACE_U, O_FACE_V, O_BASE_U, O_BASE_V, O_AIR, O_RAMP, O_WIND, O_FACE_X,
                      O_FACE_Y})
     fits = fits && (call[offset / 4] & 15) == 0;
+  call[O_ACROSS / 4] = across;
+  call[O_DOWN / 4] = down;
+  call[O_CELLS / 4] = water->cells;
+  call[O_CENTER_X / 4] = water->centerX;
+  call[O_CENTER_Y / 4] = water->centerY;
+  call[O_SHOVE_TOP / 4] = water->shoveTop;
   call[O_COUNT / 4] = water->count;
   call[O_TOP / 4] = water->top;
   call[O_EMPTY / 4] = water->empty;
@@ -207,8 +249,22 @@ bool describe(const Water &water, std::int32_t (&call)[O_WORDS]) {
   call[O_FULL / 4] = water->full;
   call[O_WALL_TOP / 4] = water->wallTop;
   call[O_WALL_ROWS / 4] = water->wallRows;
-  return fits && water->count > 0 && water->count <= 8192 && water->top >= 0 && water->top < 78 && water->empty >= 0 &&
-         water->empty <= 6400 && water->allRims * 20 <= 33104 - 25600;
+  put(O_CHORDS, water->chords, 20);
+  call[O_CORE_X / 4] = water->coreX;
+  call[O_CORE_Y / 4] = water->coreY;
+  call[O_RADIUS / 4] = water->radius;
+  call[O_PER_RADIUS / 4] = std::bit_cast<std::int32_t>(static_cast<float>(water->perRadius));
+  call[O_PEARL_BOX_X / 4] = std::bit_cast<std::int32_t>(static_cast<float>(water->pearlBoxX));
+  call[O_PEARL_BOX_Y / 4] = std::bit_cast<std::int32_t>(static_cast<float>(water->pearlBoxY));
+  call[O_PEARL_REACH / 4] = std::bit_cast<std::int32_t>(static_cast<float>(water->pearlReach));
+  // The box and the corners together reach no further than the grid does, and
+  // its middle is no more than a cell from the middle of the cells.
+  fits = fits && water->coreX >= 0 && water->coreY >= 0 && water->radius >= 3400 && water->coreX + water->radius <= across * 256 - 580 &&
+         water->coreY + water->radius <= down * 256 - 580 && water->centerX >= across * 256 - 512 && water->centerX <= across * 256 + 512 &&
+         water->centerY >= down * 256 - 512 && water->centerY <= down * 256 + 512 && water->shoveTop >= 0 && water->shoveTop < down;
+  return fits && water->count > 0 && water->count <= 8192 && water->top >= 0 && water->top < down - 2 && water->empty >= 0 &&
+         water->empty <= water->cells &&
+         static_cast<std::size_t>(water->allRims) * 20 + 4 * kCells <= 2 * chipLanes(across, water->cells);
 }
 
 // The numbers that carry the water on from step to step, and the wanderers that
@@ -236,14 +292,21 @@ bool describe(const Water &water, std::int32_t (&motion)[M_WORDS]) {
   put(M_BOAT_VY, water->boatVy);
   put(M_ROLL, water->roll);
   put(M_SPIN, water->spin);
+  put(M_HOME, water->home);
+  put(M_PORT, water->port);
+  put(M_STARBOARD, water->starboard);
   motion[M_SEED / 4] = water->seed;
   motion[M_OFFSET_0 / 4] = water->offset0;
   motion[M_OFFSET_1 / 4] = water->offset1;
   wanders(M_SWAY, water->sway);
   wanders(M_PUSH, water->push);
   wanders(M_PULL, water->pull);
-  // The boat stays where the levels beside it are.
-  return fits && water->pace >= 1.0f && water->pace <= 3.0f && water->boatX >= 95.0f && water->boatX <= 505.0f;
+  // The boat stays where the levels beside it are: 34 of the dial's units on
+  // either side of it, and 7.725 of them to a cell.
+  const float far = static_cast<float>(water->across - 2) * 7.725f - 34.0f;
+
+  return fits && water->pace >= 1.0f && water->pace <= 3.0f && water->boatX >= 40.0f && water->boatX <= far && water->port >= 40.0f &&
+         water->starboard <= far && water->port < water->starboard;
 }
 
 inline float real(std::int32_t bits) { return std::bit_cast<float>(bits); }
@@ -267,7 +330,7 @@ std::int32_t step(const Water &water, float tilt, float lift) {
   water->swing = real(motion[M_SWING / 4]);
   water->swell = real(motion[M_SWELL / 4]);
   water->seed = motion[M_SEED / 4];
-  water->empty = (water->top < 2 ? 1 : water->top - 1) * 80;
+  water->empty = (water->top < 2 ? 1 : water->top - 1) * water->across;
   water->flights = call[O_FLIGHTS / 4];
   water->top = call[O_TOP / 4];
   return 4;
@@ -279,35 +342,40 @@ template <typename Water, typename Frame>
 std::int32_t optics(const Water &water, const Frame &frame) {
   std::int32_t call[O_WORDS] = {};
   std::int32_t motion[M_WORDS] = {};
+
   bool fits = describe(water, call) && describe(water, motion);
   const auto put = [&](int offset, const auto &array, std::size_t count) {
     fits = fits && holds(array, count) && aligned(at(array));
     call[offset / 4] = word(array);
   };
 
-  put(O_GAS, water->gas, 6528);
-  put(O_GASSY, water->gassy, 80);
-  put(O_TRACKS, water->tracks, 4 * 6400);
-  put(O_SUN, water->sun, 80 * 240);
+  const std::size_t kCells = fits ? static_cast<std::size_t>(water->cells) : 0;
+  const std::size_t kDown = fits ? static_cast<std::size_t>(water->down) : 0;
+
+  put(O_GAS, water->gas, kCells + 128);
+  put(O_GASSY, water->gassy, kDown);
+  put(O_TRACKS, water->tracks, 4 * kCells);
+  put(O_SUN, water->sun, 3 * kCells);
   put(O_BEAM, water->beam, 256);
   put(O_EDGE, water->edge, static_cast<std::size_t>(water->edges));
-  put(O_NEAR, water->near, 80);
-  put(O_FAR, water->far, 80);
-  put(O_HOLLOW, water->hollow, 6400);
-  put(O_RAYS, water->rays, 2 * 80 * 240);
+  put(O_LEFTS, water->lefts, kDown);
+  put(O_RIGHTS, water->rights, kDown);
+  put(O_HOLLOW, water->hollow, kCells);
+  put(O_RAYS, water->rays, 6 * kCells);
   put(O_KERNEL, water->kernel, 128);
   put(O_LEANS, water->leans, 800);
   put(O_STEEP, water->steep, 2048);
   // The planes of the water with the light, then the drops and the bubbles.
-  put(O_FRAME, frame, 64 + 20800 + 640 + 64);
+  put(O_FRAME, frame, 64 + 13 * kCells / 4 + 640 + 64);
   put(O_PEARL_X, water->pearlX, 64);
   put(O_PEARL_Y, water->pearlY, 64);
   put(O_PEARL_R, water->pearlR, 64);
   put(O_PEARL_AGE, water->pearlAge, 64);
-  if (!fits || water->top < 2 || water->dry < 0 || water->dry > 80 || water->flights < 0 || water->flights > 256 || water->pearls < 0 ||
+  if (!fits || water->shaftEnd != (3 * water->across - 5) * 256 || water->top < 2 || water->dry < 0 || water->dry > water->down || water->flights < 0 || water->flights > 256 || water->pearls < 0 ||
       water->pearls > 64 || water->sift < 0 || water->sift >= 488)
     return refuse("light the water");
   call[O_TICK / 4] = water->tick;
+  call[O_SHAFT_END / 4] = water->shaftEnd;
   call[O_EDGES / 4] = water->edges;
   call[O_DRY / 4] = water->dry;
   call[O_FLIGHTS / 4] = water->flights;
@@ -342,17 +410,17 @@ std::int32_t optics(const Water &water, const Frame &frame) {
 template <typename Brush, typename Picture>
 bool describe(const Brush &brush, const Picture &picture, std::int32_t (&call)[B_WORDS]) {
   call[B_CELLS / 4] = word(brush->cells);
-  call[B_NEAR / 4] = word(brush->near);
-  call[B_FAR / 4] = word(brush->far);
+  call[B_NEAR / 4] = word(brush->lefts);
+  call[B_FAR / 4] = word(brush->rights);
   call[B_SHARES / 4] = word(brush->shares);
   call[B_COLOR / 4] = word(picture->color);
   call[B_COVER / 4] = word(picture->cover);
-  call[B_LEFTS / 4] = word(picture->near);
-  call[B_RIGHTS / 4] = word(picture->far);
+  call[B_LEFTS / 4] = word(picture->lefts);
+  call[B_RIGHTS / 4] = word(picture->rights);
   call[B_Y0 / 4] = brush->y0;
   call[B_Y1 / 4] = brush->y1;
-  return holds(brush->cells, 86 * 84) && holds(brush->near, 84) && holds(brush->far, 84) && holds(brush->shares, 64) &&
-         holds(picture->color, 84 * 84) && holds(picture->cover, 84 * 84) && holds(picture->near, 84) && holds(picture->far, 84) &&
+  return holds(brush->cells, 86 * 84) && holds(brush->lefts, 84) && holds(brush->rights, 84) && holds(brush->shares, 64) &&
+         holds(picture->color, 84 * 84) && holds(picture->cover, 84 * 84) && holds(picture->lefts, 84) && holds(picture->rights, 84) &&
          aligned(at(brush->cells)) && aligned(at(picture->cover)) && brush->y0 >= 0 && brush->y1 <= 84;
 }
 
@@ -362,7 +430,7 @@ std::int32_t wipe(const Brush &brush, const Picture &picture) {
 
   if (!describe(brush, picture, call)) return refuse("wipe the boat");
   for (int y = 0; y < 84; y++) {
-    if (at(picture->near)[y] < 0 || at(picture->far)[y] > 84) return refuse("wipe this boat");
+    if (at(picture->lefts)[y] < 0 || at(picture->rights)[y] > 84) return refuse("wipe this boat");
   }
   ocean_boat_wipe(call);
   return 1;
@@ -378,12 +446,12 @@ std::int32_t outline(const Brush &brush, const Shape &shape, float a, float b, f
     if (at(shape->ends)[n] < end) return refuse("draw this outline");
     end = at(shape->ends)[n];
   }
-  if (!holds(shape->points, static_cast<std::size_t>(end) * 2) || !holds(brush->cells, 86 * 84) || !holds(brush->near, 84) ||
-      !holds(brush->far, 84))
+  if (!holds(shape->points, static_cast<std::size_t>(end) * 2) || !holds(brush->cells, 86 * 84) || !holds(brush->lefts, 84) ||
+      !holds(brush->rights, 84))
     return refuse("draw an outline");
   call[B_CELLS / 4] = word(brush->cells);
-  call[B_NEAR / 4] = word(brush->near);
-  call[B_FAR / 4] = word(brush->far);
+  call[B_NEAR / 4] = word(brush->lefts);
+  call[B_FAR / 4] = word(brush->rights);
   call[B_Y0 / 4] = brush->y0;
   call[B_Y1 / 4] = brush->y1;
   call[B_POINTS / 4] = word(shape->points);
@@ -440,15 +508,19 @@ std::int32_t lend(const Shade &shade, const Frame &frame, std::int32_t rows) {
     if (fits) words[next++] = word(array);
   };
 
+  fits = fits && gridFits(shade->across, shade->down, shade->cells);
+  const std::size_t cells = fits ? static_cast<std::size_t>(shade->cells) : 0;
+  const std::size_t down = fits ? static_cast<std::size_t>(shade->down) : 0;
+
   put(shade->noise, 131072);
-  put(face->vignette, 6400);
-  put(shown->sun, 80 * 240);
-  put(shown->glyph, 65536);
-  put(shown->tiles, 80);
+  put(face->vignette, cells);
+  put(shown->sun, 3 * cells);
+  put(shown->glyph, 256 * (3 * down + 16));
+  put(shown->tiles, down);
   put(shade->depths, 768);
-  put(shade->seen, 6400);
-  put(shade->lefts, 80);
-  put(shade->rights, 80);
+  put(shade->seen, cells);
+  put(shade->lefts, down);
+  put(shade->rights, down);
   put(shade->lanes, 6480);
   if (!fits || !aligned(at(shade->lanes)) || !aligned(at(face->vignette)) || !aligned(at(shown->sun)) || !aligned(at(shade->seen)))
     return refuse("lend its tables");
@@ -485,8 +557,9 @@ std::int32_t layBy(const Water &water, const Frame &frame, std::int32_t store) {
   const auto place = reinterpret_cast<std::uintptr_t>(words);
 
   if (rows <= 0) return 0;
-  if (place < kOutside || place >= kOutsideEnd || first > 80 || store < 64 || !holds(frame, static_cast<std::size_t>(store + kRowsLent * kRowWords)) || rows > kRowsLent ||
-      !holds(water->chip, (kWork + kTones + 80) / 2) || !aligned(words + store) || !aligned(at(water->chip)))
+  if (!gridFits(water->across, water->down, water->cells) || place < kOutside || place >= kOutsideEnd || first > water->down || store < 64 ||
+      !holds(frame, 64 + 13 * static_cast<std::size_t>(water->cells) / 4) || !holds(frame, static_cast<std::size_t>(store + kRowsLent * kRowWords)) || rows > kRowsLent ||
+      !holds(water->chip, (kWork + kTones + 96) / 2) || !aligned(words + store) || !aligned(at(water->chip)))
     return refuse("shade ahead");
   borrowing.store(true);
   if (loan.load() != words[kLoan]) {
@@ -512,6 +585,15 @@ std::int32_t layBy(const Water &water, const Frame &frame, std::int32_t store) {
   strip.seen = table(6);
   strip.lefts = table(7);
   strip.rights = table(8);
+  strip.reach = water->bezel->first ? kRoundReach : kWholeReach;
+  // Seven pixels less on either side than six for each cell.
+  strip.half = 3 * water->across - 7;
+  strip.stride = 4 * strip.half;
+  strip.low = 0;
+  strip.high = strip.half;
+  strip.across = water->across;
+  strip.down = water->down;
+  strip.cells = water->cells;
   // What the painter keeps behind its lanes stays as it is.
   const std::uint32_t laid = ocean_lay_by(&strip, first, rows, words + store, static_cast<const std::uint8_t *>(table(9)) + 10080,
                                           words[kAwake]);
@@ -521,73 +603,48 @@ std::int32_t layBy(const Water &water, const Frame &frame, std::int32_t store) {
   return static_cast<std::int32_t>(laid >> 16);
 }
 
-// Fits rows [y, y + rows) of a display to the picture, or to the one before it
-// where the water rested.
-template <typename Lens, typename Picture, typename Older, typename Pixels>
-std::int32_t lens(const Lens &lens, const Picture &picture, const Older &older, const Pixels &out, std::int32_t y, std::int32_t rows) {
-  constexpr std::int32_t kSize = 466;
-  // As pixelsAt and changedAt in lens.ts.
-  constexpr std::int32_t kPixels = 64, kChanged = 32;
-  const std::int32_t width = lens->width;
-  const std::size_t columns = static_cast<std::size_t>(width);
-
-  if (width < 2 || width > 1024 || y < 0 || rows < 1 || y + rows > width || out.size() < static_cast<std::size_t>(rows * width) ||
-      !holds(picture, kPixels + kSize * kSize / 2) || !holds(older, kPixels + kSize * kSize / 2) || !holds(lens->line, kSize) ||
-      !holds(lens->before, columns) || !holds(lens->share, columns) || !holds(lens->near, columns))
-    return refuse("fit the picture");
-  const std::int32_t *before = at(lens->before);
-  const std::int32_t *share = at(lens->share);
-  const std::int32_t *near = at(lens->near);
-  const std::int32_t *words = at(picture);
-
-  // They only grow, so the ends speak for all of them.
-  if (before[0] < 0 || before[width - 1] > kSize - 2) return refuse("fit so much of the picture");
-  for (std::int32_t n = 0; n < rows; n++) {
-    const std::int32_t row = y + n;
-    const std::int32_t above = before[row];
-    const bool resting = above >= words[kChanged + 1] && above < words[kChanged + 2];
-    const std::int32_t *pixels = (resting ? at(older) : words) + kPixels;
-
-    if (near[row] < 0 || near[row] * 2 >= width || share[row] < 0 || share[row] > 32) return refuse("fit a row");
-    const OceanLens call = {
-        reinterpret_cast<const std::uint16_t *>(pixels) + above * kSize,
-        at(out) + n * width,
-        at(lens->line),
-        before,
-        share,
-        near[row],
-        width,
-        share[row],
-    };
-
-    ocean_lens(&call);
-  }
-  return rows;
-}
-
 // Paints rows [y, y + rows) of the face.
 template <typename Shade, typename Pixels>
 std::int32_t paint(const Shade &shade, const Pixels &out, std::int32_t y, std::int32_t rows, std::int32_t boat, std::int32_t drops,
-                   std::int32_t pearls, std::int32_t store) {
-  constexpr std::int32_t kSize = 466;
+                   std::int32_t pearls, std::int32_t store, std::int32_t origin) {
   const auto &face = shade->face;
   const auto &shown = face->shown;
   const auto &frame = shade->frame;
+  // The rows of `out` hold the pairs from `low` up to `high` of the picture's,
+  // which start `shift` pixels before the row does.
+  const std::int32_t stride = shade->stride, shift = shade->shift, low = shade->low, high = shade->high;
+  // The picture: six pixels for each cell, less seven on every side.
+  const std::int32_t wide = face->wide, tall = face->tall, across = shade->across, down = shade->down;
+  const std::int32_t secondLeft = face->secondLeft, secondTop = face->secondTop, band = face->bandTop;
 
-  if (y < 0 || rows < 1 || y + rows > kSize || out.size() < static_cast<std::size_t>(rows * kSize) || !holds(shade->lanes, 6480) ||
-      !holds(shade->tones, 6144) || !holds(shade->noise, 131072) || !holds(shade->depths, 768) || !holds(shade->seen, 6400) ||
-      !holds(shade->lefts, 80) || !holds(shade->rights, 80) || !holds(shade->calm, 80) || !holds(shade->first, 64) ||
-      !holds(face->vignette, 6400) || !holds(face->ground, kSize * kSize) || !holds(face->markRow, kSize + 1) ||
-      !holds(face->second, 110 * 44) || !holds(face->glass, 2048) || !holds(shown->sun, 80 * 240) || !holds(shown->glyph, 65536) ||
-      !holds(shown->tiles, 80) || !holds(shown->picture, kSize * 164))
+  if (!gridFits(across, down, shade->cells) || wide != 6 * across - 14 || tall != 6 * down - 14 || face->half * 2 != wide)
+    return refuse("paint a picture of this size");
+  const std::size_t cells = static_cast<std::size_t>(shade->cells), lines = static_cast<std::size_t>(tall), columns = static_cast<std::size_t>(wide);
+  const std::size_t deep = static_cast<std::size_t>(down);
+
+  if (stride < 2 || (stride & 1) != 0 || (shift & 1) != 0 || low < 0 || (low & 1) != 0 || low >= high || high > wide / 2 || low * 2 < shift ||
+      high * 2 > shift + stride || origin < 0 || (origin & 1) != 0)
+    return refuse("paint rows like these");
+  // The seconds are painted in whole vectors, eight pixels to spare on either
+  // side of their 110.
+  if (band < 0 || band + 164 > tall || secondTop < 0 || secondTop + 44 > tall || secondLeft - shift < 8 || secondLeft - shift + 128 > stride)
+    return refuse("paint a dial like this");
+  if (y < 0 || rows < 1 || y + rows > tall || out.size() < static_cast<std::size_t>(origin) + static_cast<std::size_t>(rows) * stride ||
+      !holds(shade->lanes, 6480) ||
+      !holds(shade->tones, 6144) || !holds(shade->noise, 131072) || !holds(shade->depths, 768) || !holds(shade->seen, cells) ||
+      !holds(shade->lefts, deep) || !holds(shade->rights, deep) || !holds(shade->calm, deep) || !holds(shade->first, 64) ||
+      !holds(face->vignette, cells) || !holds(face->ground, columns * lines) || !holds(face->markRow, lines + 1) ||
+      !holds(face->second, 110 * 44) || !holds(face->glass, 2048) || !holds(shown->sun, 3 * cells) ||
+      !holds(shown->glyph, 256 * (3 * deep + 16)) ||
+      !holds(shown->tiles, deep) || !holds(shown->picture, columns * 164))
     return refuse("paint this face");
   // The planes of the water, up to 640 drops, the bubbles, then the boat.
-  if (drops < 64 + 17600 || pearls < drops || boat < pearls || !holds(frame, static_cast<std::size_t>(boat) + 84 * 84 + 258))
+  if (drops < 64 + 13 * shade->cells / 4 || pearls < drops || boat < pearls || !holds(frame, static_cast<std::size_t>(boat) + 84 * 84 + 258))
     return refuse("paint this frame");
   const std::int32_t *words = at(frame);
   const std::int32_t top = words[0], sprays = words[7], bubbles = words[8];
 
-  if (top < 0 || top > 80 || sprays < 0 || sprays > pearls - drops || bubbles < 0 || bubbles > boat - pearls ||
+  if (top < 0 || top > down || sprays < 0 || sprays > pearls - drops || bubbles < 0 || bubbles > boat - pearls ||
       !holds(shade->next, static_cast<std::size_t>(sprays + bubbles)) ||
       !holds(face->marks, static_cast<std::size_t>(at(face->markRow)[y + rows])))
     return refuse("paint these drops");
@@ -602,7 +659,10 @@ std::int32_t paint(const Shade &shade, const Pixels &out, std::int32_t y, std::i
   const std::int32_t laid = words[kLaidRows], from = words[kLaidFrom];
   const bool good = laid > 0 && laid <= kRowsLent && from >= 0 && store >= 64 && words[kTables + 3] == word(shown->glyph) &&
                     holds(frame, static_cast<std::size_t>(store + laid * kRowWords)) && aligned(words + store);
-  const OceanStrip strip{const_cast<std::uint16_t *>(out.data()),
+  // Where the first column of the picture would be: nothing is written there
+  // unless the row holds it.
+  const OceanStrip strip{reinterpret_cast<std::uint16_t *>(reinterpret_cast<std::uintptr_t>(out.data()) +
+                                                           static_cast<std::intptr_t>(origin - shift) * 2),
                          y,
                          rows,
                          y != shade->follow,
@@ -635,7 +695,20 @@ std::int32_t paint(const Shade &shade, const Pixels &out, std::int32_t y, std::i
                          pearls * 4,
                          words + store,
                          from,
-                         good ? laid : 0};
+                         good ? laid : 0,
+                         face->bezel->first ? kRoundReach : kWholeReach,
+                         stride * 2,
+                         low,
+                         high,
+                         across,
+                         down,
+                         shade->cells,
+                         face->half,
+                         band,
+                         secondTop,
+                         secondLeft,
+                         face->bezel->twiceX,
+                         face->bezel->twiceY};
 
   ocean_paint(&strip);
   return rows;

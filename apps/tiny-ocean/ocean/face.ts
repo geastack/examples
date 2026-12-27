@@ -6,63 +6,80 @@ import {
   secondAdvance,
   secondDigits,
 } from './glyphs'
+import { Bezel } from './bezel'
 import { Outline, Stencil } from './shape'
+import { Layout, calmRow } from './water'
 
 // Everything on the dial that stays put: its ground, the numerals with their
 // relief and shadow, and the light the numerals keep from the water.
 //
-// The scene is laid out on a 600-unit dial and drawn at 466 pixels. Shading
-// samples are two pixels apart.
-export const size: i32 = 466
-export const half: i32 = 233
+// The scene was laid out on a 600-unit dial and drawn at 466 pixels, and a
+// unit is still that many pixels. Shading samples are two pixels apart. What
+// lies on the dial is placed around the middle of the display: the numerals
+// with their feet in the calm sea, the date between them and the top, the
+// seconds between them and the bottom.
 const scale = 466 / 600
 
 // Rows the numerals and their shadow can touch.
-export const bandTop: i32 = 138
 export const bandRows: i32 = 164
 const maskRows: i32 = 144
 
 // The numerals again at one byte per sample, for refraction and collisions.
-export const glyphTop: i32 = 69
 export const glyphRows: i32 = 72
 // How many samples the waves may shift a numeral by, either way.
 export const sway: i32 = 12
-const labelTop: i32 = 48
+// The wave emblem and the date, at full size.
 const labelRows: i32 = 60
+const labelColumns: i32 = 210
 
-// Where the seconds, their two rules and the name of the engine below them go.
-export const secondLeft: i32 = 178
-export const secondTop: i32 = 356
+// The seconds, their two rules and the name of the engine below them.
 export const secondColumns: i32 = 110
 export const secondRows: i32 = 44
-// Work units in one set of numerals: outlines, blur, picture, samples, light.
-const units: i32 = 5 + maskRows + bandRows + glyphRows + 80
 
 // One time of day, complete enough to be swapped in at once.
 export class Numerals {
   text = ''
   next: i32 = 0
   // Standard RGB565.
-  picture = new Uint16Array(size * bandRows)
+  picture: Uint16Array
   // The same pixels in pairs, for copying.
-  words = new Int32Array(this.picture.buffer)
-  // One byte per sample, 256 to a row, for the whole dial.
-  glyph = new Uint8Array(65536)
+  words: Int32Array
+  // One byte per sample, 256 to a row, for the whole dial and what the waves
+  // may look for past it.
+  glyph: Uint8Array
   // For each row of blocks, a bit for every tile a numeral can be seen in: 24
   // samples by three, and what the waves bring in from around them.
-  tiles = new Int32Array(80)
+  tiles: Int32Array
   // The sunlight that gets past the numerals, for each row of water cells at
   // the three samples between one cell's centre and the next one's.
-  sun = new Uint8Array(80 * 240)
+  sun: Uint8Array
+
+  constructor(wide: i32, layout: Layout) {
+    this.picture = new Uint16Array(wide * bandRows)
+    this.words = new Int32Array(this.picture.buffer)
+    this.glyph = new Uint8Array(256 * (3 * layout.down + 16))
+    this.tiles = new Int32Array(layout.down)
+    this.sun = new Uint8Array(layout.sunBytes)
+  }
 }
 
 export class Face {
-  ground = new Uint16Array(size * size)
-  groundWords = new Int32Array(this.ground.buffer)
-  shown = new Numerals()
-  spare = new Numerals()
-  mask = new Uint8Array(size * maskRows)
-  blur = new Uint8Array(size * maskRows)
+  // The rows of the dial above the picture, on a display taller than that.
+  sky: Uint16Array
+  // The minute marks that lie in them, as `marks` has them, counted from the
+  // first of those rows.
+  skyMarks = new Int32Array(0)
+  // The picture: its width and height in pixels, and half its width.
+  wide: i32
+  tall: i32
+  half: i32
+  layout: Layout
+  ground: Uint16Array
+  groundWords: Int32Array
+  shown: Numerals
+  spare: Numerals
+  mask: Uint8Array
+  blur: Uint8Array
   digits: Outline[] = []
   small: Outline[] = []
   label: Outline[] = []
@@ -70,20 +87,73 @@ export class Face {
   // from the middle squared.
   glass = new Uint16Array(2048)
   // The same at the middle of each water cell, of 227, going on past the edge.
-  vignette = new Uint8Array(6400)
+  vignette: Uint8Array
   absorbed = new Uint8Array(256)
   reach = new Int32Array(64)
-  // Minute marks: pixel index << 7 | major << 6 | opacity of 32.
+  // Minute marks: pixel index << 7 | major << 6 | opacity of 32. The index
+  // counts rows of as many pixels as the painter writes, from the first column
+  // of the picture on.
   marks = new Int32Array(0)
-  markRow = new Int32Array(size + 1)
+  markRow: Int32Array
   // The seconds, their two rules and the engine's name, as opacity of 32.
   secondText = -1
   engine = ''
   second = new Uint8Array(secondColumns * secondRows)
   date = ''
   seed: i32 = 7177
+  // The outline of the dial, and how much smaller the numerals are for it, and
+  // the date and the seconds.
+  bezel: Bezel
+  fit: f32
+  less: f32
+  // How far from the middle the picture goes on, as `rim` counts, in pixels.
+  edge: i32 = 234
+  // How far right and down of where the first watch has it the middle of the
+  // dial is, in units, and how far down the numerals are.
+  overX: f32 = 0
+  overY: f32 = 0
+  lower: f32 = 0
+  // How much closer the circles of the ground lie on a smaller dial.
+  tight: f32 = 1
+  // The first row of the numerals' band, and of their samples.
+  bandTop: i32 = 138
+  glyphTop: i32 = 69
+  // Where the emblem and the date go, and how large they are.
+  labelLeft: i32 = 128
+  labelTop: i32 = 48
+  labelWide: i32 = labelColumns
+  labelTall: i32 = labelRows
+  // Where the seconds go.
+  secondLeft: i32 = 178
+  secondTop: i32 = 356
+  // Work units in one set of numerals: outlines, blur, picture, samples, light.
+  units: i32
 
-  constructor() {
+  constructor(bezel: Bezel = new Bezel(466, 466, -1)) {
+    const layout = new Layout(bezel)
+    const wide: i32 = bezel.wide
+    const tall: i32 = bezel.tall
+
+    this.bezel = bezel
+    this.layout = layout
+    this.wide = wide
+    this.tall = tall
+    this.half = wide >> 1
+    this.units = 5 + maskRows + bandRows + glyphRows + layout.down
+    this.ground = new Uint16Array(wide * tall)
+    this.groundWords = new Int32Array(this.ground.buffer)
+    this.shown = new Numerals(wide, layout)
+    this.spare = new Numerals(wide, layout)
+    this.mask = new Uint8Array(wide * maskRows)
+    this.blur = new Uint8Array(wide * maskRows)
+    this.vignette = new Uint8Array(layout.cells)
+    this.markRow = new Int32Array(tall + 1)
+    this.sky = new Uint16Array(wide * bezel.lift)
+    // At full size they come within 37 pixels of the sides of the picture. The
+    // marks along the edge keep their room.
+    this.fit = Math.min(1, (bezel.halfX - 30) / 196)
+    this.less = Math.min(1, bezel.halfX / 160)
+    this.arrange()
     for (let i: i32 = 0; i < 10; i++) {
       this.digits.push(new Outline(clockDigits[i], 6))
       this.small.push(new Outline(secondDigits[i], 3))
@@ -93,15 +163,19 @@ export class Face {
       this.label.push(new Outline(labelOutlines[i], 3))
     }
 
+    // A round glass ends in black. Any other has the edge of the display there,
+    // which takes its last pixels from a little further out.
+    this.edge = bezel.round ? 234 : 237
     for (let i: i32 = 0; i < 1800; i++) {
-      this.glass[i] = i * 32 > 234 * 234 ? 0 : (256 * clearness(i * 32) + 0.5) | 0
+      this.glass[i] = i * 32 > this.edge * this.edge ? 0 : (256 * clearness(i * 32) + 0.5) | 0
     }
 
-    for (let at: i32 = 0; at < 6400; at++) {
-      const x: i32 = (at % 80) * 6 - 237
-      const y: i32 = ((at / 80) | 0) * 6 - 237
+    for (let at: i32 = 0; at < layout.cells; at++) {
+      // Twice how far the middle of the cell is from that of the sea.
+      const x: i32 = (at % layout.across) * 12 - 8 - bezel.twiceX
+      const y: i32 = ((at / layout.across) | 0) * 12 - 8 - bezel.twiceY
 
-      this.vignette[at] = (227 * clearness(x * x + y * y) + 0.5) | 0
+      this.vignette[at] = (227 * clearness(bezel.rim(x, y) >> 2) + 0.5) | 0
     }
 
     for (let i: i32 = 0; i < 256; i++) {
@@ -118,6 +192,40 @@ export class Face {
     }
 
     this.drawMarks()
+  }
+
+  // Places what lies on the dial. The first watch has all of it where it was
+  // drawn for.
+  arrange() {
+    const bezel = this.bezel
+
+    if (bezel.first) {
+      return
+    }
+
+    const less = this.less
+    // The calm sea, as the water has it: a little below the middle, and lower
+    // where the sea is too wide for the water there is.
+    const top: f32 = bezel.midY - bezel.halfY - 2 * bezel.rise
+    const bottom: f32 = bezel.midY + bezel.halfY
+    const sea: f32 = calmRow(bezel) * 6 - 7
+    // The numerals stand in it as deep as they do on the first watch.
+    const amid: f32 = sea - 52.35 * this.fit
+    const label: f32 = top + 0.3734 * (amid - top)
+    const second: f32 = amid + 0.6576 * (bottom - amid)
+
+    this.overX = (bezel.midX - 233) / scale
+    this.overY = (bezel.midY - bezel.rise - 233) / scale
+    this.lower = amid / scale - 269
+    this.tight = Math.max(1, 233 / Math.min(bezel.halfX, bezel.halfY + bezel.rise))
+    this.bandTop = Math.max(0, Math.min(this.tall - bandRows, Math.round(amid - 71))) & ~1
+    this.glyphTop = this.bandTop >> 1
+    this.labelWide = Math.ceil(labelColumns * less)
+    this.labelTall = Math.ceil(labelRows * less)
+    this.labelLeft = Math.round(bezel.midX - 105 * less)
+    this.labelTop = Math.round(label - 30 * less)
+    this.secondLeft = Math.round(bezel.midX - 55)
+    this.secondTop = Math.max(0, Math.min(this.tall - secondRows, Math.round(second - 22)))
   }
 
   random(): i32 {
@@ -139,7 +247,7 @@ export class Face {
       return false
     }
 
-    this.prepare(time, units)
+    this.prepare(time, this.units)
     const spare = this.spare
 
     this.spare = this.shown
@@ -157,7 +265,7 @@ export class Face {
       set.next = 0
     }
 
-    while (work > 0 && set.next < units) {
+    while (work > 0 && set.next < this.units) {
       this.unit(set, set.next)
       set.next++
       work--
@@ -201,12 +309,18 @@ export class Face {
     }
 
     const stencil = new Stencil(96, maskRows)
-    let left: i32 = 220
+    const { bandTop, fit } = this
+    const size: i32 = this.wide
+    // The middle of the dial, and that of the numerals' band, in units.
+    const across = 300 + this.overX
+    const down = 269 + this.lower
+    let left: i32 = Math.round(across * scale) - 13
 
+    // They get smaller around the middle of their band.
     if (n < 4) {
-      const middle = (300 + (n - 1.5 + (n < 2 ? -0.155 : 0.155)) * 117) * scale
-      const wide = (117 / 667) * scale
-      const tall = (176 / 700) * scale
+      const middle = (across + (n - 1.5 + (n < 2 ? -0.155 : 0.155)) * 117 * fit) * scale
+      const wide = (117 / 667) * scale * fit
+      const tall = (176 / 700) * scale * fit
 
       left = (middle - 48) | 0
       stencil.add(
@@ -216,13 +330,13 @@ export class Face {
         0,
         -tall,
         middle - 333.5 * wide - left,
-        357 * scale - bandTop,
+        (down + 88 * fit) * scale - bandTop,
       )
     } else {
-      const dot = circle(10 * scale)
+      const dot = circle(10 * scale * fit)
 
-      stencil.add(dot, 1, 0, 0, 1, 300 * scale - left, 236 * scale - bandTop)
-      stencil.add(dot, 1, 0, 0, 1, 300 * scale - left, 302 * scale - bandTop)
+      stencil.add(dot, 1, 0, 0, 1, across * scale - left, (down - 33 * fit) * scale - bandTop)
+      stencil.add(dot, 1, 0, 0, 1, across * scale - left, (down + 33 * fit) * scale - bandTop)
     }
 
     const sums = stencil.sums
@@ -250,6 +364,7 @@ export class Face {
   blurRow(y: i32) {
     const mask = this.mask
     const blur = this.blur
+    const size: i32 = this.wide
     const row: i32 = y * size
 
     for (let x: i32 = 4; x < size - 4; x++) {
@@ -268,15 +383,19 @@ export class Face {
   }
 
   pictureRow(set: Numerals, n: i32) {
-    const y: i32 = bandTop + n
+    const y: i32 = this.bandTop + n
     const mask = this.mask
     const blur = this.blur
     const ground = this.ground
+    const size: i32 = this.wide
     const inside: i32 = n < maskRows ? n * size : -1
     const bevel: i32 = n >= 2 && n - 2 < maskRows ? (n - 2) * size : -1
+    // How far down the numerals a row is, in units from 84 above their middle.
+    const foot =
+      this.fit === 1 ? y / scale - 185 - this.lower : (y / scale - 269 - this.lower) / this.fit + 84
     // In 1/32 like the grain, darker towards the foot.
-    const fade: i32 = Math.max(0, y / scale - 185) * 4.48 + 0.5
-    const dy: i32 = 2 * y - 465
+    const fade: i32 = Math.max(0, foot) * 4.48 + 0.5
+    const dy: i32 = 2 * y + 1 - this.bezel.twiceY
 
     for (let x: i32 = 0; x < size; x++) {
       const at: i32 = n * size + x
@@ -310,8 +429,8 @@ export class Face {
       r = (r * dark) >> 8
       g = (g * dark) >> 8
       b = (b * dark) >> 8
-      const dx: i32 = 2 * x - 465
-      const glass: i32 = this.glass[((dx * dx + dy * dy) >> 7) & 2047]
+      const dx: i32 = 2 * x + 1 - this.bezel.twiceX
+      const glass: i32 = this.glass[(this.bezel.rim(dx, dy) >> 7) & 2047]
 
       // A white edge, one pixel left and two down, under the ivory face.
       const edge: i32 = bevel >= 0 && x < size - 1 ? mask[bevel + x + 1] : 0
@@ -340,7 +459,9 @@ export class Face {
 
   sampleRow(set: Numerals, n: i32) {
     const mask = this.mask
-    const row: i32 = glyphTop + n
+    const { half, tall } = this
+    const size: i32 = this.wide
+    const row: i32 = this.glyphTop + n
     let seen: i32 = 0
 
     if (n === 0) {
@@ -369,7 +490,9 @@ export class Face {
     }
 
     for (let j: i32 = ((row - sway + 2) / 3) | 0; j * 3 - 2 - sway <= row; j++) {
-      set.tiles[j] |= seen
+      if (j >= 0 && j * 6 < tall + 14) {
+        set.tiles[j] |= seen
+      }
     }
   }
 
@@ -378,9 +501,12 @@ export class Face {
   lightRow(set: Numerals, j: i32) {
     const glyph = set.glyph
     const reach = this.reach
+    const { glyphTop, half } = this
+    const N: i32 = this.layout.across
+    const shaft: i32 = this.layout.shaft
     const r: i32 = j * 3 - 2
 
-    for (let i: i32 = 0; i < 80; i++) {
+    for (let i: i32 = 0; i < N; i++) {
       for (let n: i32 = 0; n < 3; n++) {
         const c: i32 = Math.max(0, i * 3 - 2 + n)
         let sum: i32 = 0
@@ -397,7 +523,7 @@ export class Face {
           }
         }
 
-        set.sun[j * 240 + n * 80 + i] = this.absorbed[Math.min(255, sum >> 8)]
+        set.sun[j * shaft + n * N + i] = this.absorbed[Math.min(255, sum >> 8)]
       }
     }
   }
@@ -420,21 +546,42 @@ export class Face {
       ramp[i + 2048] = (8 + 16 * far + 33 * near) * 32
     }
 
-    for (let y: i32 = 0; y < size; y++) {
+    for (let y: i32 = -this.bezel.lift; y < this.tall; y++) {
       this.groundRow(y, art, levels, ramp)
+    }
+
+    // The marks above the picture lie on nothing that moves.
+    const sky = this.sky
+    const marks = this.skyMarks
+
+    for (let n: i32 = 0; n < marks.length; n++) {
+      const word: i32 = marks[n]
+
+      const at: i32 = word >> 7
+      const alpha: i32 = word & 63
+      const below: i32 = sky[at]
+      const ink: i32 = (word & 64) === 0 ? 0x0780e01b : 0x06c0e817
+      const mixed: i32 =
+        ((((below | (below << 16)) & 0x07e0f81f) * (32 - alpha) + ink * alpha) >>> 5) & 0x07e0f81f
+
+      sky[at] = mixed | (mixed >>> 16)
     }
   }
 
+  // Rows above the picture count down from -1.
   groundRow(y: i32, art: Uint8Array, levels: Int32Array, ramp: Int32Array) {
-    const ground = this.ground
+    const ground = y < 0 ? this.sky : this.ground
     const glass = this.glass
+    const { half, labelLeft, labelTop, labelWide, tight } = this
+    const size: i32 = this.wide
     let seed: i32 = this.seed
-    const qy: f32 = (y + 0.5) / scale - 360
+    // From 60 units below the middle of the dial and 48 to its left.
+    const qy: f32 = ((y + 0.5) / scale - 360 - this.overY) * tight + 60 * (tight - 1)
     const step: f32 = 2 / scale
 
     // The gradient's circles drift, so solve for the one through each sample.
     for (let c: i32 = 0; c <= half; c++) {
-      const qx: f32 = c * step - 252
+      const qx: f32 = (c * step - 252 - this.overX) * tight - 48 * (tight - 1)
       const along: f32 = qx * 48 - qy * 30
       const root: f32 = Math.sqrt(along * along + 112396 * (qx * qx + qy * qy))
       const t: i32 = ((root - along) * 0.00911065) | 0
@@ -442,17 +589,18 @@ export class Face {
       levels[c] = t > 1023 ? 1023 : t
     }
 
-    const dy: i32 = 2 * y - 465
-    const row: i32 = y * size
-    // The wave emblem and the date sit in rows 48 to 108.
-    const inked: i32 = y >= labelTop && y < labelTop + labelRows ? 210 : 0
-    const line: i32 = (y - labelTop) * 210 - 128
+    const dy: i32 = 2 * y + 1 - this.bezel.twiceY
+    const row: i32 = (y < 0 ? y + this.bezel.lift : y) * size
+    // The rows the wave emblem and the date sit in, the emblem in the upper ones.
+    const inked: i32 = y >= labelTop && y < labelTop + this.labelTall ? labelWide : 0
+    const line: i32 = (y - labelTop) * labelWide - labelLeft
+    const emblem: boolean = y < labelTop + Math.round(24 * this.less)
 
     for (let x: i32 = 0; x < size; x++) {
-      const dx: i32 = 2 * x - 465
-      const reach: i32 = dx * dx + dy * dy
+      const dx: i32 = 2 * x + 1 - this.bezel.twiceX
+      const reach: i32 = this.bezel.rim(dx, dy)
 
-      if (reach > 217500) {
+      if (reach > (this.bezel.round ? 217500 : 224676)) {
         ground[row + x] = 0
         continue
       }
@@ -466,10 +614,9 @@ export class Face {
       let g: i32 = ramp[(t + 1024) & 4095] + grain
       let b: i32 = ramp[(t + 2048) & 4095] + grain
 
-      if (x >= 128 && x < 128 + inked) {
+      if (x >= labelLeft && x < labelLeft + inked) {
         const ink: i32 = art[line + x]
         const cover: i32 = ink + (ink >> 7)
-        const emblem: boolean = y < 72
 
         r += (((emblem ? 7232 : 7520) - r) * cover) >> 8
         g += (((emblem ? 5760 : 7136) - g) * cover) >> 8
@@ -485,7 +632,9 @@ export class Face {
   }
 
   drawLabel(date: string) {
-    const stencil = new Stencil(210, labelRows)
+    const less = this.less
+    const size = scale * less
+    const stencil = new Stencil(this.labelWide, this.labelTall)
 
     for (let line: i32 = 0; line < 3; line++) {
       const path: number[] = []
@@ -503,18 +652,18 @@ export class Face {
 
       wave.points = new Float32Array(path)
       wave.ends = new Int32Array([path.length / 2])
-      stencil.add(wave, scale, 0, 0, scale, -128, -labelTop)
+      stencil.add(wave, size, 0, 0, size, -128 * less, -48 * less)
     }
 
-    this.spell(stencil, date, 302 * scale - 128, 132 * scale - labelTop)
+    this.spell(stencil, date, (302 * scale - 128) * less, (132 * scale - 48) * less, less)
 
     return cover(stencil, 255)
   }
 
   // 20-unit letters, spaced to the width the date has in Helvetica.
-  spell(stencil: Stencil, text: string, middle: number, y: number) {
-    const em = 0.0208 * scale
-    const gap = 3.3 * scale
+  spell(stencil: Stencil, text: string, middle: number, y: number, less: number) {
+    const em = 0.0208 * scale * less
+    const gap = 3.3 * scale * less
     let width = -gap
 
     for (let i: i32 = 0; i < text.length; i++) {
@@ -536,29 +685,42 @@ export class Face {
 
   drawMarks() {
     const list: number[] = []
+    const above: number[] = []
     const stencil = new Stencil(20, 20)
+    const { high, lift, low, midX, rise, stride } = this.bezel
+    const size: i32 = this.wide
+    // The middle of the dial, which the marks point to.
+    const middle = this.bezel.midY - rise
 
     for (let i: i32 = 0; i < 60; i++) {
       const major = i % 5 === 0
       const w = major ? 1.5 : 0.75
       const h = major ? 13 : 6
-      const mark = new Outline(`M${-w} -281L${w} -281L${w} ${h - 281}L${-w} ${h - 281}`, 1)
       const angle = (i * Math.PI) / 30
+      // They end 19 units inside the edge, wherever that is in their direction.
+      const far = this.bezel.ray(Math.sin(angle), -Math.cos(angle), 19 * scale) / scale
+      const mark = new Outline(`M${-w} ${-far}L${w} ${-far}L${w} ${h - far}L${-w} ${h - far}`, 1)
       const c = Math.cos(angle) * scale
       const s = Math.sin(angle) * scale
-      const left: i32 = Math.floor(233 + 275 * s - 10)
-      const top: i32 = Math.floor(233 - 275 * c - 10)
+      const left: i32 = Math.floor(midX + (far - 6) * s - 10)
+      const top: i32 = Math.floor(middle - (far - 6) * c - 10)
 
       stencil.clear()
-      stencil.add(mark, c, s, -s, c, 233 - left, 233 - top)
+      stencil.add(mark, c, s, -s, c, midX - left, middle - top)
       const ink = cover(stencil, major ? 32 : 17)
 
       for (let k: i32 = 0; k < 400; k++) {
         const x: i32 = left + (k % 20)
         const y: i32 = top + ((k / 20) | 0)
 
-        if (ink[k] > 0 && x >= 0 && x < size && y >= 0 && y < size) {
-          list.push((((y * size + x) * 2 + (major ? 1 : 0)) << 6) | ink[k])
+        if (ink[k] > 0 && x >= low * 2 && x < high * 2 && y >= -lift && y < this.tall) {
+          const word = ((((y < 0 ? y + lift : y) * size + x) * 2 + (major ? 1 : 0)) << 6) | ink[k]
+
+          if (y < 0) {
+            above.push(word)
+          } else {
+            list.push(word)
+          }
         }
       }
     }
@@ -567,7 +729,7 @@ export class Face {
     const marks = new Int32Array(list)
     let at: i32 = 0
 
-    for (let y: i32 = 0; y <= size; y++) {
+    for (let y: i32 = 0; y <= this.tall; y++) {
       while (at < marks.length && marks[at] >> 7 < y * size) {
         at++
       }
@@ -575,7 +737,16 @@ export class Face {
       this.markRow[y] = at
     }
 
+    // In order, they now count the rows that the painter writes.
+    for (let n: i32 = 0; n < marks.length; n++) {
+      const pixel: i32 = marks[n] >> 7
+      const row: i32 = (pixel / size) | 0
+
+      marks[n] = ((row * stride + pixel - row * size) << 7) | (marks[n] & 127)
+    }
+
     this.marks = marks
+    this.skyMarks = new Int32Array(above)
   }
 
   // The seconds, and below them which engine moves the water.
@@ -588,17 +759,23 @@ export class Face {
     this.engine = engine
     const stencil = new Stencil(secondColumns, secondRows)
     const rule = new Outline('M238 474.25L265 474.25L265 475.75L238 475.75', 1)
-    const em = 0.033 * scale
+    const less = this.less
+    const size = scale * less
+    const em = 0.033 * size
     const tens: i32 = (value / 10) | 0
     const ones: i32 = value % 10
-    const x = 300 * scale - ((secondAdvance[tens] + secondAdvance[ones]) * em) / 2 - secondLeft
-    const y = 487 * scale - secondTop
+    // Around the middle of their box, which the first watch has 233 pixels
+    // across and 378 down.
+    const left = 55 - 233 * less
+    const top = 22 - 378 * less
+    const x = 300 * size - ((secondAdvance[tens] + secondAdvance[ones]) * em) / 2 + left
+    const y = 487 * size + top
 
     stencil.add(this.small[tens], em, 0, 0, -em, x, y)
     stencil.add(this.small[ones], em, 0, 0, -em, x + secondAdvance[tens] * em, y)
-    this.spell(stencil, engine, 300 * scale - secondLeft, 513 * scale - secondTop)
-    stencil.add(rule, scale, 0, 0, scale, -secondLeft, -secondTop)
-    stencil.add(rule, scale, 0, 0, scale, 97 * scale - secondLeft, -secondTop)
+    this.spell(stencil, engine, 300 * size + left, 513 * size + top, less)
+    stencil.add(rule, size, 0, 0, size, left, top)
+    stencil.add(rule, size, 0, 0, size, 97 * size + left, top)
     this.second = cover(stencil, 32)
   }
 }

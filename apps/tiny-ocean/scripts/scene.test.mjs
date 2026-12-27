@@ -17,7 +17,7 @@ module.registerHooks({
 
 const { Scene } = await import('./scene.mjs')
 const { Face } = await import('../ocean/face.ts')
-const { frameWords } = await import('../ocean/water.ts')
+const { Bezel } = await import('../ocean/bezel.ts')
 const scenes = {
   1: new Scene('1548', 'TUE, DEC 22', 24),
   2: new Scene('1548', 'TUE, DEC 22', 24, 2),
@@ -169,7 +169,10 @@ test('the sea stands equally high and rolls equally well at any pace', () => {
 
     for (let step = 0; step < 1800 / pace; step++) {
       water.step(0, 1, pace)
-      water.optics(new Int32Array(frameWords), new Uint8Array(frameWords * 4))
+      water.optics(
+        new Int32Array(water.layout.frameWords),
+        new Uint8Array(water.layout.frameWords * 4),
+      )
       if (step * pace < 240) {
         continue
       }
@@ -272,3 +275,77 @@ test('painting only the rows that changed leaves the same picture', () => {
     `painted ${Math.round(painted / 120)} rows a frame, ${Math.round(rested / 120)} rested`,
   )
 })
+
+// Displays of other sizes have a sea of their own, with as many cells as they
+// have room for, painted in their own pixels.
+for (const [name, width, height, corners, across, down] of [
+  ['a small display with corners', 240, 320, 40, 48, 56],
+  ['a round display of another size', 412, 412, -1, 80, 72],
+]) {
+  test(`${name} has its own sea, kept inside its outline and painted in its pixels`, () => {
+    const bezel = new Bezel(width, height, corners)
+    const scene = new Scene('1548', 'TUE, DEC 22', 24, 2, bezel)
+    const { water } = scene
+    const count = water.count
+
+    assert.equal(water.across, across)
+    assert.equal(water.down, down)
+    assert.equal(water.cells, across * down)
+    assert.equal(bezel.wide, 6 * across - 14)
+    assert.equal(bezel.tall, 6 * down - 14)
+    assert.equal(bezel.stride, width)
+    assert.equal(scene.pixels.length, width * bezel.tall)
+    // About as much water for each cell of the glass as the first watch has.
+    assert.ok(count > 0.9 * across * down && count < 1.5 * across * down, `${count} particles`)
+    for (let n = 0; n < 120; n++) {
+      if (n === 30) {
+        water.strike(300, 320, 1.55)
+      }
+
+      scene.step(n < 45 ? 0.9 : n < 75 ? -0.9 : 0)
+      assert.equal(water.count, count)
+      for (let p = 0; p < count; p++) {
+        // In cells from the middle of the outline, a little past which the
+        // walls are.
+        const out = -bezel.room(water.x[p] / 512, water.y[p] / 512, 0)
+
+        assert.ok(out < 1.2, `step ${n}: particle ${p} is ${out} cells out`)
+      }
+
+      assert.ok(water.boatX >= water.port && water.boatX <= water.starboard)
+    }
+
+    // The glass, as far as the display shows the picture.
+    const seen = () =>
+      scene.draw().map((color, at) => {
+        const x = (at % width) + bezel.shift
+        const y = Math.floor(at / width)
+
+        return bezel.rim(2 * x + 1 - bezel.twiceX, 2 * y + 1 - bezel.twiceY) <= 217500 ? color : 0
+      })
+    const whole = seen()
+
+    assert.ok(new Set(whole).size > 400)
+    // Lit all over, and wet below the middle but not at the top.
+    const lit = whole.reduce((n, color) => n + (color !== 0 ? 1 : 0), 0)
+    const shown = Math.min(height, bezel.tall)
+    const blue = (row) => {
+      let more = 0
+
+      for (let x = width >> 2; x < (width * 3) >> 2; x++) {
+        const color = whole[row * width + x]
+
+        more += (color & 31) > color >> 11 ? 1 : 0
+      }
+
+      return more / (width >> 1)
+    }
+
+    assert.ok(lit > (corners < 0 ? 0.7 : 0.9) * width * shown, `${lit} pixels lit`)
+    assert.ok(blue(Math.round(bezel.tall * 0.85)) > 0.9)
+    for (const rows of [6, 16]) {
+      scene.rows = rows
+      assert.deepEqual(seen(), whole, `${rows} rows at a time`)
+    }
+  })
+}

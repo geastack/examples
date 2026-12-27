@@ -87,8 +87,8 @@ put('far', far.byteOffset)
 put('shares', shares.byteOffset)
 put('color', picture.color.byteOffset)
 put('cover', picture.cover.byteOffset)
-put('lefts', picture.near.byteOffset)
-put('rights', picture.far.byteOffset)
+put('lefts', picture.lefts.byteOffset)
+put('rights', picture.rights.byteOffset)
 put('points', points)
 put('ends', ends)
 put('y0', boatHeight)
@@ -168,11 +168,14 @@ for (let n = 0; n < angles; n++) {
   }
 
   for (let i = 0; i < boatHeight; i++) {
-    if (picture.near[i] !== theirs.picture.near[i] || picture.far[i] !== theirs.picture.far[i]) {
+    if (
+      picture.lefts[i] !== theirs.picture.lefts[i] ||
+      picture.rights[i] !== theirs.picture.rights[i]
+    ) {
       failed = true
       console.log(
-        `  row ${i} at ${roll.toFixed(2)}: ${picture.near[i]}..${picture.far[i]}`,
-        `for ${theirs.picture.near[i]}..${theirs.picture.far[i]}`,
+        `  row ${i} at ${roll.toFixed(2)}: ${picture.lefts[i]}..${picture.rights[i]}`,
+        `for ${theirs.picture.lefts[i]}..${theirs.picture.rights[i]}`,
       )
     }
   }

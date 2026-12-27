@@ -50,6 +50,28 @@
 #define C_LAID 124
 #define C_LAID_FROM 128
 #define C_LAID_ROWS 132
+// Twice as far as the glass reaches from the middle of a row, squared: beyond
+// that a row is black. A glass that is not round has none of it.
+#define C_REACH 136
+// How many bytes a row of `out` has, and the pairs of pixels of the picture
+// that it holds: `out` is where the first column of the picture would be.
+#define C_STRIDE 140
+#define C_LOW 144
+#define C_HIGH 148
+// The cells of the water: how many in a row, how many rows, and all of them.
+#define C_ACROSS 152
+#define C_DOWN 156
+#define C_CELLS 160
+// The pairs of pixels in a row of the picture, the row its numerals start in,
+// where the seconds are, and twice where the middle of the glass is.
+#define C_HALF 164
+#define C_BAND 168
+#define C_SECOND_TOP 172
+#define C_SECOND_LEFT 176
+#define C_TWICE_X 180
+#define C_TWICE_Y 184
+// The rows of the numerals' picture.
+#define BAND_ROWS 164
 
 // Such a row: what `W_STATE` has about it and whether it is calm, then its
 // colours and its opacity, one byte for each sample.
@@ -264,23 +286,23 @@ ocean_look:
     addx2 a5, a5, a5
     slli a5, a5, 5
     add a6, a6, a5
-    // Rows of 80 cells, planes of 80 rows.
-    addx4 a7, a3, a3
-    slli a7, a7, 4
+    // Rows of cells, and planes of all the cells.
+    l32i a7, a2, C_ACROSS
+    mull a7, a7, a3
     l32i a8, a2, C_FRAME
     addmi a8, a8, 256
     add a8, a8, a7
     l32i a9, a2, C_SEEN
     add a9, a9, a7
-    movi a10, 1600
-    slli a10, a10, 2
+    l32i a10, a2, C_CELLS
     addx2 a11, a10, a10
     addx2 a11, a11, a8
     add a12, a11, a10
     addx2 a12, a10, a12
     AT(a5, a4, K_LOOK)
     MASK(a15)
-    movi a13, 5
+    l32i a13, a2, C_ACROSS
+    srli a13, a13, 4
     loop a13, .Llook_cells
     mov a13, a5
     ee.vld.128.ip q0, a11, 16
@@ -339,31 +361,31 @@ ocean_mix:
     slli a5, a5, 5
     AT(a6, a4, W_MIXED)
     add a6, a6, a5
-    addx4 a7, a3, a3
-    slli a7, a7, 4
+    l32i a13, a2, C_ACROSS
+    mull a7, a3, a13
     // The middle one of the three samples of light from cell to cell.
     l32i a8, a2, C_SUN
     addx2 a9, a7, a7
     add a8, a8, a9
-    addi a8, a8, 80
+    add a8, a8, a13
     // Gases, what the lens leans to, churned water and depth.
     l32i a9, a2, C_FRAME
     addmi a9, a9, 256
     add a9, a9, a7
-    movi a13, 1600
-    slli a13, a13, 2
+    l32i a13, a2, C_CELLS
     addx4 a10, a13, a9
     add a10, a10, a13
     addx2 a11, a13, a10
     add a11, a11, a13
     add a12, a11, a13
     AT(a5, a4, K_MIX)
+    l32i a13, a2, C_ACROSS
     l32i a2, a2, C_DEPTHS
+    srli a13, a13, 3
     addmi a3, a2, 1024
     addmi a4, a2, 2048
     ssai 11
     MASK(a15)
-    movi a13, 10
 .Lmix_cells:
     mov a14, a5
     ee.vld.l.64.ip q0, a12, 8
@@ -493,10 +515,10 @@ ocean_mix:
     addi a8, a8, ((plane) * 192 - (((plane) * 192 + 128) & -256)); \
     s32i a8, a1, (L_PLANES + (n) * 8 + 4)
 
-// The plane at a9.
+// The plane at a9, with the cells of a row in a10.
 #define PLANE(n) \
     s32i a9, a1, (L_PLANES + (n) * 8); \
-    addi a8, a9, 80; \
+    add a8, a9, a10; \
     s32i a8, a1, (L_PLANES + (n) * 8 + 4)
 
 // Bright light: `hot` red comes on top. From q0 to red in q1, green in q2 and
@@ -791,22 +813,22 @@ ocean_shade:
     MIXED(3, 3)
     MIXED(12, 4)
     MIXED(13, 5)
-    addx4 a5, a3, a3
-    slli a5, a5, 4
+    l32i a10, a2, C_ACROSS
+    l32i a7, a2, C_CELLS
+    mull a5, a3, a10
     l32i a9, a2, C_VIGNETTE
     add a9, a9, a5
     PLANE(8)
     l32i a9, a2, C_FRAME
     addmi a9, a9, 256
-    // Light has its three samples from cell to cell already.
-    addmi a8, a9, 32000
-    addmi a8, a8, 32000
-    addx2 a10, a5, a5
-    add a8, a8, a10
+    // Light has its three samples from cell to cell already, after the ten
+    // planes of the water.
+    addx4 a8, a7, a7
+    addx2 a8, a8, a9
+    addx2 a6, a5, a5
+    add a8, a8, a6
     s32i a8, a1, L_LIGHT
     add a9, a9, a5
-    movi a7, 1600
-    slli a7, a7, 2
     PLANE(9)
     add a9, a9, a7
     PLANE(4)
@@ -907,15 +929,21 @@ ocean_shade:
     slli a13, a3, 3
     l32i a5, a1, L_LIGHT
     add a5, a5, a13
-    // Light is only spread downwards, which makes it six times as large.
+    // Light is only spread downwards, which makes it six times as large. The
+    // row below is three samples for each cell further on, and the next sample
+    // of this one two back from there.
+    l32i a12, a2, C_ACROSS
     ee.vld.128.ip q7, a7, 16
+    addx2 a11, a12, a12
     ee.vld.128.ip q6, a7, 16
+    slli a12, a12, 1
     movi a8, 3
     loop a8, .Llight
-    ee.vld.l.64.ip q0, a5, 240
+    ee.vld.l.64.ip q0, a5, 0
+    add a5, a5, a11
     ee.zero.q q1
-    ee.vld.h.64.ip q0, a5, -160
-    nop
+    ee.vld.h.64.ip q0, a5, 0
+    sub a5, a5, a12
     ee.vzip.8 q0, q1
     ee.vadds.s16 q4, q0, q1
     ee.vmul.s16 q2, q0, q7
@@ -1659,24 +1687,30 @@ ocean_lay_by:
     UNMASK(a15)
     // How thick the water is comes seventh.
     l32i a8, a2, C_FRAME
+    l32i a9, a2, C_CELLS
     addmi a8, a8, 256
-    addmi a8, a8, 32000
-    addmi a8, a8, 6400
-    addx4 a9, a3, a3
-    slli a9, a9, 4
+    addx2 a9, a9, a9
+    addx2 a8, a9, a8
+    l32i a9, a2, C_ACROSS
+    mull a9, a9, a3
     add a8, a8, a9
     mov a14, a3
-    movi a13, 80
+    l32i a13, a2, C_DOWN
 .Llay_narrow:
     movi a10, 0
-    movi a9, 20
+    l32i a9, a2, C_ACROSS
+    srli a9, a9, 2
     loop a9, .Llay_cells
     l32i a11, a8, 0
     addi a8, a8, 4
     addi a12, a10, 1
     movnez a10, a12, a11
 .Llay_cells:
-    bgei a10, 16, .Llay_wide
+    // Four words of five.
+    l32i a11, a2, C_ACROSS
+    movi a12, 5
+    quou a11, a11, a12
+    bge a10, a11, .Llay_wide
     addi a3, a3, 1
     blt a3, a13, .Llay_narrow
 .Llay_wide:
@@ -1934,7 +1968,7 @@ ocean_dark:
 ocean_dial:
     entry a1, 48
     bge a5, a6, .Ldial_done
-    // The first pair of this row that the round glass shows, a few off that of
+    // The first pair of this row that a round glass shows, a few off that of
     // the row before: within 234 pixels of the middle, here in halves of one.
     l32i a7, a2, C_WORK
     AT(a7, a7, W_STATE)
@@ -1943,7 +1977,7 @@ ocean_dial:
     slli a9, a3, 1
     sub a9, a9, a8
     mull a9, a9, a9
-    movi a10, 219024
+    l32i a10, a2, C_REACH
     sub a10, a10, a9
     movi a11, 467
 .Ldial_outwards:
@@ -1964,7 +1998,7 @@ ocean_dial:
     j .Ldial_inwards
 .Ldial_edge:
     s32i a12, a7, S_EDGE
-    movi a7, 233
+    l32i a7, a2, C_HALF
     sub a7, a7, a12
     // What lies outside is black, and stays in the memory it is in.
     max a12, a12, a5
@@ -1984,12 +2018,13 @@ ocean_dial:
     call8 ocean_dark
 .Ldial_right:
     bge a5, a6, .Ldial_done
-    // 466 pixels to a row; the numerals have a picture of their own.
-    movi a8, 932
+    // Rows of pairs of pixels; the numerals have a picture of their own.
+    l32i a8, a2, C_HALF
+    l32i a9, a2, C_BAND
+    slli a8, a8, 2
     l32i a7, a2, C_PICTURE
-    addi a9, a3, -128
-    addi a9, a9, -10
-    movi a10, 164
+    sub a9, a3, a9
+    movi a10, BAND_ROWS
     bltu a9, a10, .Ldial_band
     l32i a7, a2, C_GROUND
     mov a9, a3
@@ -2039,7 +2074,8 @@ ocean_dial:
     bbci a10, 1, .Ldial_ahead
     slli a9, a9, 2
     sub a7, a7, a9
-    addi a7, a7, 932
+    l32i a10, a2, C_HALF
+    addx4 a7, a10, a7
     andi a7, a7, -64
     s32i a7, a8, 4
     addi a9, a9, 64
@@ -2387,27 +2423,30 @@ ocean_flood:
     extui a10, a7, 4, 4
     max a9, a9, a10
     blt a8, a9, .Lflood_wet
+.Lflood_none:
     mov a10, a2
     mov a11, a3
     l32i a12, a1, F_OUT
-    movi a13, 0
-    movi a14, 233
+    l32i a13, a2, C_LOW
+    l32i a14, a2, C_HIGH
     call8 ocean_dial
     retw
 .Lflood_wet:
-    // From here on in samples, two left of the tiles.
-    movi a10, 0
-    movi a11, 233
+    // From here on in samples, two left of the tiles, and no further than the
+    // row goes.
+    l32i a10, a2, C_LOW
+    l32i a11, a2, C_HIGH
     addx2 a8, a8, a8
-    addx8 a8, a8, a10
+    slli a8, a8, 3
     addi a8, a8, -2
     max a8, a8, a10
     s32i a8, a1, F_LEFT
     addx2 a9, a9, a9
-    addx8 a9, a9, a10
+    slli a9, a9, 3
     addi a9, a9, -2
     min a9, a9, a11
     s32i a9, a1, F_RIGHT
+    bge a8, a9, .Lflood_none
     movi a12, -1
     s32i a12, a1, F_LAST
     extui a10, a6, 8, 4
@@ -2456,17 +2495,21 @@ ocean_flood:
 .Lflood_run:
     // Whole vectors of it go straight to the display. The last pixel of a tile
     // fades into the next one, unless that is past the glass.
-    movi a13, 0
+    l32i a13, a2, C_LOW
     addx2 a10, a10, a10
-    addx8 a10, a10, a13
+    slli a10, a10, 3
     addi a10, a10, -2
     max a10, a10, a13
-    addi a12, a11, -10
+    l32i a12, a2, C_ACROSS
+    srli a12, a12, 3
+    sub a12, a11, a12
     addx2 a11, a11, a11
-    addx8 a11, a11, a13
+    slli a11, a11, 3
     addi a11, a11, -3
-    movi a13, 233
+    l32i a13, a2, C_HALF
     moveqz a11, a13, a12
+    l32i a13, a2, C_HIGH
+    min a11, a11, a13
     l32i a12, a1, F_OUT
     srli a12, a12, 2
     add a12, a12, a10
@@ -2486,10 +2529,10 @@ ocean_flood:
     // The dial is only needed where something shows it.
     mov a5, a10
     mov a7, a11
-    movi a13, 0
+    l32i a13, a2, C_LOW
     mov a14, a5
     bnez a12, .Lflood_dial
-    movi a14, 233
+    l32i a14, a2, C_HIGH
 .Lflood_dial:
     mov a10, a2
     mov a11, a3
@@ -2500,7 +2543,7 @@ ocean_flood:
     mov a11, a3
     l32i a12, a1, F_OUT
     mov a13, a7
-    movi a14, 233
+    l32i a14, a2, C_HIGH
     call8 ocean_dial
 .Lflood_whole:
 
@@ -2612,11 +2655,14 @@ ocean_disc:
     blt a10, a9, .Ldisc_done
     sub a11, a3, a8
     srai a11, a11, 4
-    movi a15, 0
+    l32i a15, a2, C_LOW
+    slli a15, a15, 1
     max a11, a11, a15
     add a12, a3, a8
     srai a12, a12, 4
-    movi a15, 465
+    l32i a15, a2, C_HIGH
+    slli a15, a15, 1
+    addi a15, a15, -1
     min a12, a12, a15
     blt a12, a11, .Ldisc_done
     s16i a6, a1, D_ALPHA
@@ -2632,7 +2678,7 @@ ocean_disc:
     s16i a15, a1, D_EDGE
     // Where row a9 starts.
     sub a13, a9, a13
-    movi a14, 932
+    l32i a14, a2, C_STRIDE
     mull a13, a13, a14
     l32i a14, a2, C_OUT
     add a13, a13, a14
@@ -2685,8 +2731,12 @@ ocean_disc:
     ee.vmin.s16 q0, q0, q7
     ee.vmul.s16 q0, q0, q5
     // Not past either end of the row.
-    bltz a8, .Ldisc_edge
-    movi a14, 458
+    l32i a14, a2, C_LOW
+    slli a14, a14, 1
+    blt a8, a14, .Ldisc_edge
+    l32i a14, a2, C_HIGH
+    slli a14, a14, 1
+    addi a14, a14, -8
     blt a14, a8, .Ldisc_edge
 .Ldisc_inside:
     movi a14, 5
@@ -2695,8 +2745,8 @@ ocean_disc:
     bge a12, a8, .Ldisc_pixels
     UNMASK(a15)
     addi a9, a9, 1
-    addmi a13, a13, 1024
-    addi a13, a13, -92
+    l32i a14, a2, C_STRIDE
+    add a13, a13, a14
     l32i a10, a1, 32
     bge a10, a9, .Ldisc_row
 .Ldisc_done:
@@ -2707,8 +2757,11 @@ ocean_disc:
     movi a14, 0
     mov a12, a8
 .Ldisc_lane:
-    bltz a12, .Ldisc_outside
-    movi a14, 466
+    l32i a14, a2, C_LOW
+    slli a14, a14, 1
+    blt a12, a14, .Ldisc_outside
+    l32i a14, a2, C_HIGH
+    slli a14, a14, 1
     blt a12, a14, .Ldisc_next
 .Ldisc_outside:
     movi a14, 0
@@ -2724,8 +2777,8 @@ ocean_disc:
     j .Ldisc_inside
     .size ocean_disc, . - ocean_disc
 
-// The seconds, their two rules and the engine's name, from row 356 of the glass
-// and column 178 on: 44 rows of 110 pixels.
+// The seconds, their two rules and the engine's name, from the row and the
+// column of the glass that the call names: 44 rows of 110 pixels.
 //   ocean_seconds(call)
     .balign 4
     .type ocean_seconds, @function
@@ -2734,22 +2787,22 @@ ocean_seconds:
     l32i a3, a2, C_Y
     l32i a4, a2, C_ROWS
     add a4, a4, a3
-    movi a5, 356
-    movi a6, 400
+    l32i a5, a2, C_SECOND_TOP
+    addi a6, a5, 44
     max a5, a5, a3
     min a4, a4, a6
     bge a5, a4, .Lseconds_done
     sub a4, a4, a5
     l32i a8, a2, C_OUT
     sub a3, a5, a3
-    movi a7, 932
+    l32i a7, a2, C_STRIDE
+    s32i a7, a1, 16
     mull a3, a3, a7
     add a3, a3, a8
-    addmi a3, a3, 256
-    addi a3, a3, 100
-    addi a5, a5, -128
-    addi a5, a5, -128
-    addi a5, a5, -100
+    l32i a9, a2, C_SECOND_LEFT
+    addx2 a3, a9, a3
+    l32i a9, a2, C_SECOND_TOP
+    sub a5, a5, a9
     movi a6, 110
     mull a5, a5, a6
     l32i a6, a2, C_SECOND
@@ -2841,8 +2894,8 @@ ocean_seconds:
 .Lseconds_next:
     UNMASK(a15)
     addi a5, a5, 110
-    addmi a3, a3, 1024
-    addi a3, a3, -92
+    l32i a7, a1, 16
+    add a3, a3, a7
     addi a4, a4, -1
     bnez a4, .Lseconds_row
 .Lseconds_done:
@@ -2878,7 +2931,7 @@ ocean_paint:
 .Lpaint_row:
 #ifndef __XTENSA__
     // This row and the next one, but for a line that goes on behind the strip.
-    movi a8, 932
+    l32i a8, a2, C_STRIDE
     addx2 a9, a8, a5
     mull a10, a4, a8
     add a10, a10, a5
@@ -2896,13 +2949,13 @@ ocean_paint:
     call8 ocean_flood
     j .Lpaint_next
 .Lpaint_dry:
-    movi a13, 0
-    movi a14, 233
+    l32i a13, a2, C_LOW
+    l32i a14, a2, C_HIGH
     call8 ocean_dial
 .Lpaint_next:
     addi a3, a3, 1
-    addmi a5, a5, 1024
-    addi a5, a5, -92
+    l32i a8, a2, C_STRIDE
+    add a5, a5, a8
     addi a4, a4, -1
     bnez a4, .Lpaint_row
 
@@ -2913,7 +2966,8 @@ ocean_paint:
     addx4 a8, a3, a5
     l32i a7, a7, 0
     l32i a8, a8, 0
-    movi a9, 466
+    l32i a9, a2, C_STRIDE
+    srli a9, a9, 1
     mull a6, a6, a9
     sub a8, a8, a7
     l32i a9, a2, C_MARKS
@@ -2993,10 +3047,10 @@ ocean_paint:
     // As bright as the glass lets them be there.
     srli a8, a11, 3
     srli a9, a12, 3
-    addmi a8, a8, -512
-    addmi a9, a9, -512
-    addi a8, a8, 46
-    addi a9, a9, 46
+    l32i a10, a2, C_TWICE_X
+    sub a8, a8, a10
+    l32i a10, a2, C_TWICE_Y
+    sub a9, a9, a10
     mull a8, a8, a8
     mull a9, a9, a9
     add a8, a8, a9

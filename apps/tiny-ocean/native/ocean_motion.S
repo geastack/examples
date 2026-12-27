@@ -12,8 +12,7 @@
 
     .section .text.ocean, "ax", @progbits
 
-#define G_DENSITY 29440
-#define G_DRIFT_X 42240
+#define G_DEPTH 16640
 
 // `f` is the fraction with these bits.
 #define REAL(f, spare, bits) \
@@ -273,13 +272,23 @@ ocean_sway:
     mul.s f1, f1, f0
     trunc.s a9, f1, 0
     neg a9, a9
+    // As many cells as start before the middle have the first.
     l32i a10, a3, O_WIND
-    movi a11, 40
-    loop a11, .Lsway_wind
+    l32i a11, a3, O_CENTER_X
+    l32i a12, a3, O_ACROSS
+    addmi a11, a11, 512
+    addi a11, a11, -1
+    srli a11, a11, 9
+    min a11, a11, a12
+    sub a12, a12, a11
+    loopnez a11, .Lsway_wind
     s16i a8, a10, 0
-    s16i a9, a10, 80
     addi a10, a10, 2
 .Lsway_wind:
+    loopnez a12, .Lsway_lee
+    s16i a9, a10, 0
+    addi a10, a10, 2
+.Lsway_lee:
 
     // How much of a particle's own velocity survives, of 512.
     SHARE(f10, 0xbd3406e8)
@@ -346,12 +355,14 @@ ocean_turn_over:
     bt b0, .Lturn_on
     ole.s b0, f2, f1
     bf b0, .Lturn_on
-    movi a8, 12800
-    add a4, a4, a8
+    l32i a8, a3, O_CELLS
+    addx2 a4, a8, a4
     addi a5, a2, M_OFFSET_1
 .Lturn_afresh:
+    // Two records of a byte for each cell.
     movi a8, 0x80808080
-    movi a9, 3200
+    l32i a9, a3, O_CELLS
+    srli a9, a9, 1
     loop a9, .Lturn_blank
     s32i a8, a4, 0
     addi a4, a4, 4
@@ -444,10 +455,13 @@ ocean_level:
     addi a6, a6, 3
     min a6, a6, a5
     l32i a7, a2, O_GRID
-    movi a8, G_DENSITY
+    l32i a8, a2, O_CELLS
+    l32i a10, a2, O_ACROSS
+    addx2 a7, a8, a7
+    movi a8, G_DEPTH
     add a7, a7, a8
-    addx4 a8, a6, a6
-    slli a8, a8, 4
+    mull a8, a6, a10
+    slli a10, a10, 1
     add a8, a8, a4
     addx2 a7, a8, a7
 
@@ -465,8 +479,7 @@ ocean_level:
     olt.s b0, f3, f2
     bf b0, .Llevel_bed
     addi a6, a6, 1
-    addi a7, a7, 80
-    addi a7, a7, 80
+    add a7, a7, a10
     HERE(f3)
     j .Llevel_down
 .Llevel_bed:
@@ -477,8 +490,7 @@ ocean_level:
     olt.s b0, f2, f3
     bf b0, .Llevel_found
     addi a6, a6, -1
-    addi a7, a7, -80
-    addi a7, a7, -80
+    sub a7, a7, a10
     mov.s f4, f3
     HERE(f3)
     j .Llevel_up
@@ -552,17 +564,20 @@ ocean_sail:
     trunc.s a4, f0, 0
     movi a5, 0
     max a4, a4, a5
-    movi a5, 78
+    l32i a5, a3, O_DOWN
+    addi a5, a5, -2
     min a4, a4, a5
     lsi f1, a2, M_BOAT_X
     REAL(f0, a8, 0x3f2aacda)
     madd.s f0, f1, f3
     trunc.s a5, f0, 0
-    addx4 a4, a4, a4
-    slli a4, a4, 4
+    l32i a6, a3, O_ACROSS
+    mull a4, a4, a6
     add a4, a4, a5
     l32i a5, a3, O_GRID
-    movi a6, G_DRIFT_X
+    l32i a6, a3, O_CELLS
+    addx4 a5, a6, a5
+    movi a6, G_DEPTH
     add a5, a5, a6
     addx2 a4, a4, a5
     l16si a4, a4, 0
@@ -637,13 +652,13 @@ ocean_sail:
     // Along with the current, and back to its place.
     sub.s f6, f14, f0
     madd.s f0, f6, f8
-    REAL(f7, a8, 0x43a50000)
+    lsi f7, a2, M_HOME
     sub.s f7, f7, f1
     madd.s f0, f7, f12
     madd.s f1, f9, f0
-    REAL(f6, a8, 0x42be0000)
+    lsi f6, a2, M_PORT
     AT_LEAST(f1, f6)
-    REAL(f6, a8, 0x43fc8000)
+    lsi f6, a2, M_STARBOARD
     AT_MOST(f1, f6)
     // Up and down.
     mul.s f2, f2, f10

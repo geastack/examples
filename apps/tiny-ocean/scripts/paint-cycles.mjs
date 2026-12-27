@@ -114,7 +114,7 @@ export function paintCycles(Scene, options) {
   const board = new Board(
     compileWorker({
       folder: 'ocean',
-      sources: ['boat.ts', 'face.ts', 'glyphs.ts', 'shade.ts', 'shape.ts', 'water.ts'],
+      sources: ['bezel.ts', 'boat.ts', 'face.ts', 'glyphs.ts', 'shade.ts', 'shape.ts', 'water.ts'],
       entry: 'paint.bench.ts',
       extra: { 'paint.bench.ts': bench },
       // A method that is called once would disappear into its caller.

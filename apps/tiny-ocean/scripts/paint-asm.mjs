@@ -5,6 +5,7 @@
 //   node scripts/paint-asm.mjs [--steps=251] [--pace=2] [--rows=12]
 //     [--shade] [--annotate=ocean_shade] [--profile] [--traffic] [--waits=20]
 //     [--changed] [--ahead=12] [--chip=noise] [--knob=<serial number>]
+//     [--display=410x502:70] [--second=12]
 //
 // `--chip=noise,frame` puts these on the chip, which shows what waiting for them
 // takes. `--changed` paints only the rows that the watch would after the frame before.
@@ -30,9 +31,7 @@ module.registerHooks({
 
 const { Scene } = await import('./scene.mjs')
 const { Shade } = await import('../ocean/shade.ts')
-const { boatAt, dropsAt, laidAt, pearlsAt } = await import('../ocean/water.ts')
-
-const size = 466
+const { Bezel } = await import('../ocean/bezel.ts')
 const read = (name, or) => {
   const found = process.argv.find((option) => option.startsWith(`--${name}=`))
 
@@ -42,7 +41,12 @@ const read = (name, or) => {
 const annotate = process.argv.find((option) => option.startsWith('--annotate='))?.slice(11)
 const rows = read('rows', 12)
 const steps = read('steps', 251)
-const scene = new Scene('1548', 'TUE, DEC 22', rows, read('pace', 2))
+// A display's width and height, then the radius of its corners or -1 if round.
+const display = process.argv.find((option) => option.startsWith('--display='))?.slice(10)
+const bezel = new Bezel(...(display ?? '466x466:-1').split(/[x:]/).map(Number))
+const scene = new Scene('1548', 'TUE, DEC 22', rows, read('pace', 2), bezel)
+const { boatAt, dropsAt, laidAt, pearlsAt } = scene.water.layout
+const size = bezel.tall
 
 for (let i = 0; i < steps; i++) {
   if (i === steps - 10) {
@@ -52,6 +56,7 @@ for (let i = 0; i < steps; i++) {
   scene.step(read('tilt', 0))
 }
 
+scene.second = read('second', 12)
 scene.draw()
 scene.draw()
 
@@ -79,7 +84,7 @@ const [from, rest0, rest1] = scene.shade.changed
 const { frame, shade } = scene
 const calm = shade.calm.slice()
 
-shade.begin(frame, 12)
+shade.begin(frame, scene.second)
 const dots = [shade.dotX, shade.dotY]
 const expected = scene.draw().slice()
 const { face } = shade
@@ -129,7 +134,11 @@ code.ways = 4
 cache.clear()
 machine.fetch = (line) => code.touch(line)
 
-const strip = place(new Uint16Array(size * rows + 64))
+// As many pixels to a row as the painter writes for this display, with room
+// before and after that nothing may be written to.
+const width = bezel.stride
+const guard = 64
+const strip = place(new Uint16Array(width * rows + 64 + 2 * guard)) + guard * 2
 const work = place(shade.lanes, true)
 const tones = place(shade.tones, true)
 const pairs = new Int32Array(768)
@@ -142,7 +151,8 @@ for (let i = 0; i < 256; i++) {
 
 const chipped = process.argv.find((option) => option.startsWith('--chip='))?.slice(7) ?? ''
 const places = {
-  strip,
+  // Where the first column of the picture would be.
+  strip: strip - bezel.shift * 2,
   y: 0,
   rows,
   fresh: 1,
@@ -181,6 +191,20 @@ const places = {
   laid: 0,
   laidFrom: 0,
   laidRows: 0,
+  // Only the first watch's glass ends its rows by a circle.
+  reach: bezel.first ? 219024 : 0x3fffffff,
+  stride: width * 2,
+  low: bezel.low,
+  high: bezel.high,
+  across: shade.across,
+  down: shade.down,
+  cells: shade.cells,
+  half: face.half,
+  band: face.bandTop,
+  secondTop: face.secondTop,
+  secondLeft: face.secondLeft,
+  twiceX: bezel.twiceX,
+  twiceY: bezel.twiceY,
 }
 
 places.laid = places.frame + laidAt * 4
@@ -201,7 +225,7 @@ const lent = place(Uint8Array.from({ length: 33104 }, (_, i) => (i * 167 + 41) ^
 // What is on the chip: the stack, the strip, what the painter borrows and what
 // the water works in.
 cache.internal.push(
-  [0, strip + 932 * rows],
+  [0, strip + width * 2 * rows],
   [work, work + 12960],
   [tones, tones + 12288],
   [lent, lent + 33104],
@@ -312,10 +336,12 @@ if (process.argv.includes('--shade')) {
 }
 
 if (!process.argv.includes('--shade')) {
-  const inside = (x, y) => (2 * x - 465) ** 2 + (2 * y - 465) ** 2 <= 217500
+  // Past the edge of the glass the two may differ: nothing shows there.
+  const inside = (x, y) => bezel.rim(2 * x + 1 - bezel.twiceX, 2 * y + 1 - bezel.twiceY) <= 217500
   const wrong = new Map()
   let differ = 0
   let outside = 0
+  let spilled = 0
 
   const ranges = process.argv.includes('--changed')
     ? [
@@ -341,20 +367,30 @@ if (!process.argv.includes('--shade')) {
     set('y', y)
     set('rows', count)
     set('fresh', first ? 1 : 0)
+    new Uint16Array(memory.buffer, strip - guard * 2, guard).fill(0x5aa5)
+    new Uint16Array(memory.buffer, strip + width * count * 2, guard).fill(0x5aa5)
     await machine.send?.(call, call + names.length * 4)
     await machine.call('ocean_paint', [knob ? machine.address(call) : call], stack)
-    await machine.receive?.(strip, strip + size * count * 2)
-    const painted = new Uint16Array(memory.buffer, strip, size * count)
+    await machine.receive?.(strip, strip + width * count * 2)
+    const painted = new Uint16Array(memory.buffer, strip, width * count)
+    const around = new Uint16Array(memory.buffer, strip - guard * 2, width * rows + 2 * guard)
 
-    for (let i = 0; i < size * count; i++) {
-      const at = y * size + i
+    // Nothing before the first row, and nothing after the last.
+    for (let i = 0; i < guard; i++) {
+      if (around[i] !== 0x5aa5 || around[guard + width * count + i] !== 0x5aa5) {
+        spilled++
+      }
+    }
+
+    for (let i = 0; i < width * count; i++) {
+      const at = y * width + i
 
       if (painted[i] === expected[at]) {
         continue
       }
 
-      const line = y + Math.floor(i / size)
-      const x = i % size
+      const line = y + Math.floor(i / width)
+      const x = (i % width) + bezel.shift
 
       if (!inside(x, line)) {
         outside++
@@ -373,7 +409,7 @@ if (!process.argv.includes('--shade')) {
     console.log(`y=${line} ${list.length}: ${list.slice(0, 5).join(', ')}`)
   }
 
-  const painted = strips.reduce((sum, [, count]) => sum + count * size, 0)
+  const painted = strips.reduce((sum, [, count]) => sum + count * width, 0)
 
   console.log(`${painted} pixels, ${cache.lines} lines of data and ${code.lines} of code fetched`)
   if (process.argv.includes('--traffic')) {
@@ -395,7 +431,7 @@ if (!process.argv.includes('--shade')) {
 
   console.log(
     `one picture: ${machine.cycles} cycles, ${Math.round(cache.waited)} of them for memory,`,
-    `${differ} pixels differ on the glass (${outside} past its edge)`,
+    `${differ} pixels differ on the glass (${outside} past its edge), ${spilled} written outside the rows`,
   )
   process.exitCode = differ > 0 ? 1 : 0
   report()

@@ -6,12 +6,13 @@ import {
   type MessageEvent,
   type Worker,
 } from '@geastack/core'
-import { Face, glyphRows, glyphTop, size } from './face'
+import { Bezel, bezelWords } from './bezel'
+import { Face, glyphRows } from './face'
 import { Hours } from './hours'
-import { Lens, minuteAt, momentAt, nameAt, pictureWords, pictures } from './lens'
+import { Pane } from './pane'
 import { Shade } from './shade'
 import { Speaker } from './speaker'
-import { frameWords, maxLaid, sunBytes, taps } from './water'
+import { maxLaid, taps } from './water'
 
 // Lends the worker the tables that rows of the picture are shaded with, and asks
 // it for `rows` of them with this frame. `oceanReclaim` ends that: once it
@@ -20,20 +21,24 @@ declare function oceanLend(shade: Shade, frame: Int32Array, rows: i32): i32
 declare function oceanReclaim(): i32
 // Whether the processor is the one that the hand-written passes are for.
 declare function oceanReady(): i32
+// What the board says about the corners of its display: -1 for a round one, the
+// radius of rounded ones in pixels, or 0 if it says nothing.
+declare function oceanCorners(): i32
 
 class Ocean {
   ctx: CanvasRenderingContext2D
   worker: Worker
-  // What paints here, unless the worker does.
-  hours: Hours | null = null
+  // What keeps the numerals, and what paints.
+  hours: Hours
   shade: Shade | null = null
-  // Fits the pictures of the worker to a display of another width.
-  lens: Lens | null = window.innerWidth === size ? null : new Lens(window.innerWidth)
+  // The outline of the sea on this display.
+  bezel = new Bezel(window.innerWidth, window.innerHeight, oceanCorners())
+  // Shows the part of the picture that lies behind a display that is not the
+  // picture's own size.
+  pane: Pane | null = this.bezel.first && this.bezel.across === 466 ? null : new Pane(this.bezel)
   speaker = new Speaker()
   // Three frames go round: one on show, the others with the worker or waiting.
   shown: Int32Array<ArrayBuffer> | null = null
-  // The picture before the one on show, where the worker paints.
-  older: Int32Array<ArrayBuffer> | null = null
   waiting: Int32Array<ArrayBuffer>[] = []
   strikes = new Int32Array(taps * 3)
   struck: i32 = 0
@@ -42,6 +47,10 @@ class Ocean {
   // long enough the water changes over to its other engine. The face says which
   // one that is.
   resting = 0
+  // When and where the last tap came down, for the second of a pair.
+  tapped = 0
+  tapX = 0
+  tapY = 0
   native = false
   // How many rows of the picture the worker shades ahead, so that neither core
   // waits for the other: how much longer this one takes over a picture, smoothed,
@@ -67,35 +76,27 @@ class Ocean {
 
   constructor(ctx: CanvasRenderingContext2D) {
     this.ctx = ctx
-    const worker =
-      this.lens === null
-        ? new Worker(new URL('./water.worker.ts', import.meta.url), {
-            type: 'module',
-            name: 'ocean',
-          })
-        : new Worker(new URL('./scene.worker.ts', import.meta.url), {
-            type: 'module',
-            name: 'ocean',
-          })
+    const worker = new Worker(new URL('./water.worker.ts', import.meta.url), {
+      type: 'module',
+      name: 'ocean',
+    })
+    const hours = new Hours(new Face(this.bezel))
 
     this.worker = worker
     worker.onmessage = (event: MessageEvent) => this.accept(event)
     worker.onerror = (e) => console.log('Ocean worker ' + e.message)
-    if (this.lens === null) {
-      const hours = new Hours(new Face())
+    // The worker shapes its sea for the same display.
+    const display = new Int32Array(bezelWords)
 
-      this.hours = hours
-      this.tell(hours, Clock.epochMs())
-    }
-
-    for (let i: i32 = 0; i < (this.lens === null ? 3 : pictures); i++) {
-      const frame = new Int32Array(this.lens === null ? frameWords : pictureWords)
-
-      if (this.lens !== null) {
-        frame[nameAt] = i
-      }
-
-      this.send(frame)
+    display[0] = this.bezel.across
+    display[1] = this.bezel.down
+    display[2] = this.bezel.corners
+    display[3] = hours.face.glyphTop
+    worker.postMessage(display.buffer, [display.buffer])
+    this.hours = hours
+    this.tell(hours, Clock.epochMs())
+    for (let i: i32 = 0; i < 3; i++) {
+      this.send(new Int32Array(hours.face.layout.frameWords))
     }
   }
 
@@ -103,8 +104,9 @@ class Ocean {
   tell(hours: Hours, now: number) {
     if (hours.tell(now)) {
       const shown = hours.face.shown
+      const glyphTop: i32 = hours.face.glyphTop
       const wall = shown.glyph.slice(glyphTop * 256, (glyphTop + glyphRows) * 256)
-      const sun = shown.sun.slice(0, sunBytes)
+      const sun = shown.sun.slice(0, hours.face.layout.sunBytes)
 
       this.worker.postMessage(wall.buffer, [wall.buffer])
       this.worker.postMessage(sun.buffer, [sun.buffer])
@@ -128,13 +130,6 @@ class Ocean {
     frame[29] = 0
     if (this.native && this.shade !== null) {
       oceanLend(this.shade, frame, this.ahead)
-    }
-
-    if (this.lens !== null) {
-      const now = Clock.epochMs()
-
-      frame[minuteAt] = Math.floor(now / 60000)
-      frame[momentAt] = Math.floor(now % 60000)
     }
 
     this.worker.postMessage(frame.buffer, [frame.buffer])
@@ -162,7 +157,7 @@ class Ocean {
     if (typeof data !== 'string' && data !== null) {
       // The ripples come first, once. By now the water has the memory on the
       // chip that it needs in one piece, and the painter can have the rest.
-      if (this.hours !== null && this.shade === null) {
+      if (this.shade === null) {
         const shade = new Shade(this.hours.face)
 
         shade.noise = new Int16Array(data)
@@ -175,19 +170,27 @@ class Ocean {
 
   // `x` and `y` are pixels; the water is laid out on a 600-unit dial.
   touch(x: number, y: number, moved: boolean) {
-    const middle = size / 2
-    let dx = x - middle
-    let dy = y - middle
-    const inside = Math.min(1, (middle - 2.33) / Math.max(1, Math.sqrt(dx * dx + dy * dy)))
+    const bezel = this.bezel
+    const { midX, midY } = bezel
+    // A touch past the bezel counts as one just inside it: from the box that
+    // its corners are drawn around, no further than their radius.
+    const boxX = Math.max(-bezel.coreX, Math.min(bezel.coreX, x - midX))
+    const boxY = Math.max(-bezel.coreY, Math.min(bezel.coreY, y - midY))
+    const offX = x - midX - boxX
+    const offY = y - midY - boxY
+    const inside = Math.min(
+      1,
+      (bezel.corner - 2.33) / Math.max(1, Math.sqrt(offX * offX + offY * offY)),
+    )
+    const dx = boxX + offX * inside
+    const dy = boxY + offY * inside
 
-    dx *= inside
-    dy *= inside
     if (moved) {
       if (!this.held) {
         return
       }
 
-      this.lean = dx / middle
+      this.lean = dx / (bezel.first ? 233 : bezel.halfX)
       const along = dx - this.lastX
       const down = dy - this.lastY
 
@@ -197,7 +200,23 @@ class Ocean {
 
       this.resting = 0
     } else {
-      this.resting = Profiler.nowUs()
+      const now = Profiler.nowUs()
+      const along = dx - this.tapX
+      const down = dy - this.tapY
+
+      // A second tap soon after the first, about where that was, silences the sea
+      // or lets it be heard again. A finger lands a centimetre off as easily as
+      // not, and a slow frame adds to the time between the two.
+      if (now - this.tapped < 600000 && along * along + down * down < 19600) {
+        this.tapped = 0
+        this.speaker.toggle()
+      } else {
+        this.tapped = now
+        this.tapX = dx
+        this.tapY = dy
+      }
+
+      this.resting = now
     }
 
     this.held = true
@@ -206,8 +225,8 @@ class Ocean {
     if (this.struck < taps) {
       const at: i32 = this.struck * 3
 
-      this.strikes[at] = ((dx + middle) * 600) / size
-      this.strikes[at + 1] = ((dy + middle) * 600) / size
+      this.strikes[at] = ((dx + midX) * 600) / 466
+      this.strikes[at + 1] = ((dy + midY) * 600) / 466
       this.strikes[at + 2] = moved ? 128 : 397
       this.speaker.strike(this.strikes[at + 2])
       this.struck++
@@ -228,7 +247,6 @@ class Ocean {
 
   draw() {
     const ctx = this.ctx
-    const lens = this.lens
     const shade = this.shade
 
     if (this.waiting.length === 0) {
@@ -265,36 +283,26 @@ class Ocean {
       this.behind = 0
     }
 
-    if (this.hours !== null && shade !== null) {
+    if (shade !== null) {
       const seconds = (clock % 60000) / 1000
 
       this.tell(this.hours, clock)
       this.hours.face.drawSecond(Math.floor(seconds), this.native ? 'ASM' : 'TS')
       shade.native = this.native
       shade.begin(frame, seconds)
-    } else if (lens !== null) {
-      lens.native = this.native
-      lens.follow(frame)
+      if (this.pane !== null) {
+        this.pane.follow(shade)
+      }
     }
 
     // Nothing reads the last frame any more, so the water can have it back.
-    if (lens === null) {
-      if (shown !== null) {
-        this.send(shown)
-      }
-    } else {
-      if (this.older !== null) {
-        this.send(this.older)
-      }
-
-      this.older = shown
+    if (shown !== null) {
+      this.send(shown)
     }
 
     ctx.beginBatch()
     if (shade !== null) {
-      ctx.drawRows(paint, shade.changed)
-    } else if (lens !== null) {
-      ctx.drawRows(paint, lens.changed)
+      ctx.drawRows(paint, this.pane !== null ? this.pane.changed : shade.changed)
     }
 
     ctx.endBatch()
@@ -353,12 +361,14 @@ function paint(pixels: Uint16Array, y: i32, rows: i32) {
 
   const started = Profiler.nowUs()
 
-  if (ocean.shade !== null) {
+  if (ocean.shade !== null && ocean.pane !== null) {
+    const words = new Int32Array(pixels.buffer, pixels.byteOffset, pixels.length >> 1)
+
+    ocean.pane.paint(ocean.shade, ocean.hours.face, pixels, words, y, rows)
+  } else if (ocean.shade !== null) {
     const words = new Int32Array(pixels.buffer, pixels.byteOffset, pixels.length >> 1)
 
     ocean.shade.paint(pixels, words, y, rows)
-  } else if (ocean.lens !== null && ocean.shown !== null) {
-    ocean.lens.paint(ocean.shown, ocean.older ?? ocean.shown, pixels, y, rows)
   }
 
   ocean.paintUs += Profiler.nowUs() - started
@@ -382,9 +392,7 @@ export function closeOcean() {
 
 export function touchOcean(x: number, y: number, moved: boolean) {
   if (ocean !== null) {
-    const zoom = size / window.innerWidth
-
-    ocean.touch(x * zoom, y * zoom, moved)
+    ocean.touch(ocean.bezel.placeX(x), ocean.bezel.placeY(y), moved)
   }
 }
 

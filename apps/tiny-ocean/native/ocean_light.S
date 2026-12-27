@@ -9,22 +9,38 @@
 #include "ocean_vectors.h"
 #include "ocean_water.h"
 
-// Where the fields are in the grid, in bytes.
+// Where the fields are in the grid, in bytes: the depths, and after them one
+// as long as there are cells after the other. `base` is a row of the grid.
 #define G_DEPTH 16640
-#define G_DENSITY 29440
-#define G_DRIFT_X 42240
-#define G_DRIFT_Y 55040
-#define G_SHARE 67840
+#define DENSITY_AT(to, base) \
+    l32i to, a2, O_CELLS; \
+    slli to, to, 1; \
+    add to, to, base; \
+    addmi to, to, G_DEPTH
+#define DRIFT_X_AT(to, base) \
+    l32i to, a2, O_CELLS; \
+    slli to, to, 2; \
+    add to, to, base; \
+    addmi to, to, G_DEPTH
+#define DRIFT_Y_AT(to, base) \
+    l32i to, a2, O_CELLS; \
+    addx2 to, to, to; \
+    slli to, to, 1; \
+    add to, to, base; \
+    addmi to, to, G_DEPTH
+#define SHARE_AT(to, base) \
+    l32i to, a2, O_CELLS; \
+    slli to, to, 3; \
+    add to, to, base; \
+    addmi to, to, G_DEPTH
 
-// What is in `chip`: the depth of each cell, and what is to become of it.
-#define DEPTHS 0
-#define MARKS 12800
-#define SHUT 25600
-#define SPARE 25728
-#define CONSTANTS 25856
+// What is in `chip`: the depth of each cell, then what is to become of it,
+// two bytes for each cell after as many. After those, which rows stay shut,
+// what is kept of a row, and the constants.
+#define SHUT 0
+#define SPARE 128
+#define CONSTANTS 256
 
-#define CELLS 6400
-#define ROW 160
 #define DEEP 1600
 
     .section .text.ocean, "ax", @progbits
@@ -65,16 +81,11 @@ ocean_fill:
     .section .rodata
     .balign 4
 .Ldensities_arrays:
-    .short O_GRID, 160
-    .word 0
-    .short O_GRID, 160
-    .word G_SHARE
-    .short O_GRID, 160
-    .word G_DENSITY
-    .short O_GRID, 160
-    .word G_DEPTH
-    .short O_HOLLOW, 160
-    .word 0
+    .short O_GRID, 2, 0, 0
+    .short O_GRID, 2, G_DEPTH, 8
+    .short O_GRID, 2, G_DEPTH, 2
+    .short O_GRID, 2, G_DEPTH, 0
+    .short O_HOLLOW, 2, 0, 0
 
     .section .text.ocean, "ax", @progbits
     .balign 4
@@ -89,24 +100,25 @@ ocean_densities:
     bgeu a8, a7, .Ldensities_dry
     // What the water has left behind since.
     sub a11, a7, a8
-    addx4 a11, a11, a11
-    slli a11, a11, 1
-    addx4 a8, a8, a8
-    slli a8, a8, 5
-    add a8, a8, a6
+    GROUPS(a9)
+    mull a11, a11, a9
+    ROWS(a9, a8)
+    add a8, a9, a6
     s32i a11, a1, 0
     s32i a8, a1, 4
-    FAR(a10, a8, G_DENSITY)
+    DENSITY_AT(a10, a8)
     movi a12, 0
     call8 ocean_fill
     l32i a11, a1, 0
     l32i a8, a1, 4
-    FAR(a10, a8, G_DEPTH)
+    addmi a10, a8, G_DEPTH
     movi a12, 0
     call8 ocean_fill
 .Ldensities_dry:
     l32i a11, a2, O_CHIP
-    AT(a11, a11, CONSTANTS)
+    l32i a8, a2, O_CELLS
+    addx4 a11, a8, a11
+    addmi a11, a11, CONSTANTS
     PLACE(a8, .Ldensities_table)
     mov a9, a11
     addmi a10, a2, 256
@@ -125,22 +137,25 @@ ocean_densities:
     ee.vst.128.ip q0, a9, 16
     UNMASK(a15)
     ssai 16
-    addx4 a8, a7, a7
-    slli a8, a8, 5
+    ROWS(a8, a7)
     l32i a9, a2, O_HOLLOW
     add a9, a9, a8
     l32i a10, a2, O_CHIP
+    l32i a12, a2, O_CELLS
     add a10, a10, a8
-    addmi a10, a10, MARKS
+    addx2 a10, a12, a10
     add a3, a6, a8
-    addmi a4, a3, -256
-    addi a4, a4, 96
-    AT(a5, a3, ROW)
-    FAR(a6, a3, G_SHARE)
-    FAR(a8, a3, G_DENSITY)
-    movi a2, 79
-    sub a2, a2, a7
-    FAR(a7, a3, G_DEPTH)
+    l32i a13, a2, O_ACROSS
+    slli a13, a13, 1
+    sub a4, a3, a13
+    add a5, a3, a13
+    SHARE_AT(a6, a3)
+    DENSITY_AT(a8, a3)
+    l32i a13, a2, O_DOWN
+    addmi a14, a3, G_DEPTH
+    addi a13, a13, -1
+    sub a2, a13, a7
+    mov a7, a14
 .Ldensities:
     s32i a8, a1, 12
     s32i a9, a1, 16
@@ -148,22 +163,26 @@ ocean_densities:
     l32i a10, a1, 8
     PLACE(a11, .Ldensities_arrays)
     movi a12, 5
-    movi a14, 79
+    l32i a14, a10, O_DOWN
+    addi a14, a14, -1
     sub a14, a14, a2
     mov a13, a14
     movi a15, 5
     call8 ocean_ahead
     l32i a11, a1, 8
+    l32i a12, a11, O_CELLS
+    l32i a13, a11, O_ACROSS
     l32i a11, a11, O_CHIP
-    AT(a11, a11, CONSTANTS)
+    addx4 a11, a12, a11
+    addmi a11, a11, CONSTANTS
     l32i a8, a1, 12
     l32i a9, a1, 16
     l32i a10, a1, 20
+    srli a12, a13, 3
     movi a13, 14
     movi a14, 2
     MASK(a15)
     addi a3, a3, -16
-    movi a12, 10
     ee.vld.128.ip q0, a3, 16
     ee.vld.128.ip q1, a3, 16
     loop a12, .Ldensities_group
@@ -220,17 +239,18 @@ ocean_densities:
     .type ocean_open, @function
 ocean_open:
     entry a1, 32
-    l32i a5, a2, O_NEAR
-    l32i a6, a2, O_FAR
+    l32i a5, a2, O_LEFTS
+    l32i a6, a2, O_RIGHTS
     addx4 a5, a3, a5
     addx4 a6, a3, a6
     l32i a5, a5, 0
     l32i a6, a6, 0
     l32i a7, a2, O_CHIP
-    addx4 a3, a3, a3
-    slli a3, a3, 5
-    addmi a7, a7, MARKS
-    add a3, a3, a7
+    l32i a15, a2, O_CELLS
+    ROWS(a14, a3)
+    slli a15, a15, 1
+    add a7, a7, a15
+    add a3, a14, a7
     addx2 a6, a6, a3
     addx2 a3, a5, a3
     movi a2, 0
@@ -248,7 +268,7 @@ ocean_open:
 .Lopen_air:
     addi a3, a3, -2
     mov a7, a3
-    addmi a9, a3, -MARKS
+    sub a9, a3, a15
     add a10, a9, a4
     addi a11, a3, 14
 .Lopen_run:
@@ -284,7 +304,7 @@ ocean_open:
     sub a8, a3, a7
     srli a8, a8, 1
     addi a8, a8, -1
-    addmi a9, a7, -MARKS
+    sub a9, a7, a15
     movi a5, 0
     loop a8, .Lopen_fill
     s16i a5, a9, 0
@@ -307,6 +327,9 @@ ocean_open:
 #define D_LAST 4
 #define D_ROWS 8
 #define D_PS 12
+// The cells of a row, eight at a time, and its bytes.
+#define D_GROUPS 16
+#define D_ROW 20
     .balign 4
     .global ocean_distances
     .type ocean_distances, @function
@@ -314,36 +337,43 @@ ocean_distances:
     entry a1, 64
     l32i a3, a2, O_TOP
     l32i a4, a2, O_CHIP
-    addx4 a5, a3, a3
-    slli a5, a5, 5
+    ROWS(a5, a3)
+    l32i a11, a2, O_ACROSS
     add a5, a5, a4
-    addmi a10, a5, -512
-    addmi a10, a10, 256
-    addi a10, a10, -64
-    movi a11, 20
+    srli a8, a11, 3
+    s32i a8, a1, D_GROUPS
+    slli a8, a11, 1
+    s32i a8, a1, D_ROW
+    sub a10, a5, a8
+    sub a10, a10, a8
+    srli a11, a11, 2
     movi a12, 0
     call8 ocean_fill
-    movi a11, 80
+    l32i a11, a2, O_DOWN
+    l32i a8, a1, D_GROUPS
     sub a11, a11, a3
-    addx4 a11, a11, a11
-    slli a11, a11, 1
+    mull a11, a11, a8
     mov a10, a5
     movi a12, DEEP
     call8 ocean_fill
     // Down to where there is only water, but not just that of a crest.
-    AT(a6, a4, SHUT)
+    l32i a6, a2, O_CELLS
+    addx4 a6, a6, a4
     mov a7, a3
     movi a5, 1
 .Ldistances_down:
-    movi a8, 79
-    bge a7, a8, .Ldistances_sunk
+    l32i a8, a2, O_DOWN
+    addi a9, a8, -1
+    bge a7, a9, .Ldistances_sunk
     bnez a5, .Ldistances_try
-    movi a8, 41
+    srli a8, a8, 1
+    addi a8, a8, 1
     bge a7, a8, .Ldistances_sunk
 .Ldistances_try:
     mov a10, a2
     mov a11, a7
-    movi a12, -ROW
+    l32i a12, a1, D_ROW
+    neg a12, a12
     call8 ocean_open
     mov a5, a10
     add a8, a6, a7
@@ -360,27 +390,33 @@ ocean_distances:
     beqz a9, .Ldistances_sunk
     mov a10, a2
     mov a11, a7
-    movi a12, ROW
+    l32i a12, a1, D_ROW
     call8 ocean_open
     j .Ldistances_sunk
 
 .Ldistances_found:
     s32i a2, a1, D_CALL
-    movi a14, 79
+    l32i a14, a2, O_DOWN
+    l32i a8, a2, O_CELLS
+    addi a14, a14, -1
     sub a14, a14, a3
     s32i a14, a1, D_ROWS
-    AT(a13, a4, CONSTANTS)
-    AT(a2, a4, SPARE)
+    addx4 a13, a8, a4
+    addmi a13, a13, CONSTANTS
+    addi a2, a13, SPARE - CONSTANTS
     PLACE(a8, .Ldistances_table)
     mov a9, a13
     MASK(a15)
     SPREAD(3, .Ldistances_constants)
     // Sideways first, as far as three cells. A pocket that has just grown wide
     // lights up over a few steps, so there it counts how deep it lay.
-    addx4 a3, a3, a3
-    slli a3, a3, 5
+    l32i a12, a1, D_CALL
+    l32i a5, a12, O_ACROSS
+    l32i a12, a12, O_CELLS
+    mull a3, a3, a5
+    slli a3, a3, 1
     add a3, a3, a4
-    AT(a4, a3, MARKS)
+    addx2 a4, a12, a3
     mov a5, a4
     ee.zero.q q0
     ee.vld.128.ip q1, a3, 16
@@ -405,7 +441,7 @@ ocean_distances:
     ee.vld.128.ip q1, a2, -16
     addi a12, a13, 16
     ee.vld.128.ip q7, a12, 0
-    movi a12, 10
+    l32i a12, a1, D_GROUPS
     loop a12, .Ldistances_side
     ee.vld.128.ip q2, a3, 16
     ee.vld.128.ip q3, a4, 16
@@ -460,19 +496,20 @@ ocean_distances:
     l32i a14, a1, D_ROWS
     l32i a3, a2, O_TOP
     l32i a4, a2, O_CHIP
-    addx4 a3, a3, a3
-    slli a3, a3, 5
-    add a3, a3, a4
-    AT(a5, a3, MARKS)
-    addmi a6, a3, -256
-    addi a7, a6, 96 + 2
-    addi a6, a6, 96 - 2
+    ROWS(a8, a3)
+    add a3, a8, a4
+    l32i a8, a2, O_CELLS
+    addx2 a5, a8, a3
+    l32i a8, a1, D_ROW
+    sub a6, a3, a8
+    addi a7, a6, 2
+    addi a6, a6, -2
 .Ldistances_rows:
     MASK(a15)
     addi a12, a13, 16
     ee.vld.128.ip q7, a12, 16
     ee.vld.128.ip q6, a12, 0
-    movi a12, 10
+    l32i a12, a1, D_GROUPS
     loop a12, .Ldistances_group
     SPAN(a6, a7)
     ee.vld.128.ip q5, a5, 16
@@ -488,27 +525,32 @@ ocean_distances:
     // And back up below a breaking crest. a3 is where the last row starts, for
     // which it goes without saying.
     l32i a8, a2, O_GRID
-    FAR(a9, a8, G_DEPTH + 78 * ROW)
-    addmi a3, a3, -256
-    addi a3, a3, 96
+    l32i a9, a2, O_DOWN
+    addi a9, a9, -2
+    ROWS(a10, a9)
+    add a9, a10, a8
+    addmi a9, a9, G_DEPTH
+    l32i a10, a1, D_ROW
+    sub a3, a3, a10
     MASK(a15)
-    movi a12, 20
+    l32i a12, a1, D_GROUPS
+    slli a12, a12, 1
     loop a12, .Ldistances_deepest
     ee.vld.128.ip q0, a3, 16
     nop
     ee.vst.128.ip q0, a9, 16
 .Ldistances_deepest:
     UNMASK(a15)
-    addmi a3, a3, -512
-    addi a3, a3, 32
-    addmi a9, a9, -512
-    addi a9, a9, 32
+    addx2 a11, a10, a10
+    sub a3, a3, a11
+    sub a9, a9, a11
     l32i a14, a1, D_ROWS
     addi a14, a14, -1
     beqz a14, .Ldistances_end
 .Ldistances_up:
     // Row j at a3, from the one below it.
-    AT(a6, a3, ROW)
+    l32i a6, a1, D_ROW
+    add a6, a6, a3
     addi a7, a6, 2
     addi a6, a6, -2
     mov a5, a3
@@ -516,7 +558,7 @@ ocean_distances:
     addi a12, a13, 16
     ee.vld.128.ip q7, a12, 16
     ee.vld.128.ip q6, a12, 0
-    movi a12, 10
+    l32i a12, a1, D_GROUPS
     loop a12, .Ldistances_back
     SPAN(a6, a7)
     ee.vld.128.ip q5, a5, 16
@@ -527,33 +569,39 @@ ocean_distances:
     ee.vst.128.ip q1, a9, 16
 .Ldistances_back:
     UNMASK(a15)
-    addmi a3, a3, -256
-    addi a3, a3, -64
-    addmi a9, a9, -256
-    addi a9, a9, -64
+    l32i a10, a1, D_ROW
+    slli a10, a10, 1
+    sub a3, a3, a10
+    sub a9, a9, a10
     addi a14, a14, -1
     bnez a14, .Ldistances_up
 .Ldistances_end:
     retw
     .size ocean_distances, . - ocean_distances
 
-// What the patterns need, a row at a time: tables of words after the depths, and
-// what is worked out for one row.
-#define STEEPS 12800
-#define KEEPS 19456
-#define ROW_LEAN 19968
-#define ROW_SHEAR 20128
-#define ROW_DOWN 20288
-#define ROW_ASIDE 20448
-#define ROW_STEEP 20608
-#define ROW_FAR_X 20768
-#define ROW_FAR_Y 20928
-#define ROW_KEEP 21088
+// What the patterns need, a row at a time: tables of words, what is worked out
+// for one row, and the constants. All of it lies after the depths, and is
+// counted from there.
+#define STEEPS 0
+#define KEEPS 6656
+#define ROW_LEAN 7168
+#define ROW_SHEAR 7328
+#define ROW_DOWN 7488
+#define ROW_ASIDE 7648
+#define ROW_STEEP 7808
+#define ROW_FAR_X 7968
+#define ROW_KEEP 8288
+#define F_CONSTANTS 8448
 
-// Where the planes of a frame are, and how large.
+// Where the planes of a frame are: each has a byte for each cell. `base` is a
+// row of the first one, and a5 is free.
 #define PLANES 256
-#define PLANE 6400
 #define CARRIED 10
+#define PLANE_AT(to, base, n) \
+    l32i to, a2, O_CELLS; \
+    movi a5, n; \
+    mull to, to, a5; \
+    add to, to, base
 
     .section .rodata
     .balign 4
@@ -564,27 +612,24 @@ ocean_distances:
     .short 109, 0x8080, 11, 7, 2, 255, -101, 35, 128
     .balign 4
     .section .text.ocean, "ax", @progbits
-#define C_LOW (CONSTANTS + 0)
-#define C_FAR (CONSTANTS + 16)
-#define C_DEEP (CONSTANTS + 80)
-#define C_WEAR (CONSTANTS + 112)
-#define C_ROW (CONSTANTS + 128)
-#define C_FLIP (CONSTANTS + 144)
-#define C_CHURN (CONSTANTS + 160)
-#define C_BELOW (CONSTANTS + 224)
-#define C_TRACK (CONSTANTS + 256)
+#define C_LOW (F_CONSTANTS + 0)
+#define C_FAR (F_CONSTANTS + 16)
+#define C_DEEP (F_CONSTANTS + 80)
+#define C_WEAR (F_CONSTANTS + 112)
+#define C_ROW (F_CONSTANTS + 128)
+#define C_FLIP (F_CONSTANTS + 144)
+#define C_CHURN (F_CONSTANTS + 160)
+#define C_BELOW (F_CONSTANTS + 224)
+#define C_TRACK (F_CONSTANTS + 256)
 
 // How much air is in each cell, of what water there is.
 //   ocean_measure_gas(call)
     .section .rodata
     .balign 4
 .Lgas_arrays:
-    .short O_AIR, 320
-    .word 0
-    .short O_GAS, 160
-    .word 0
-    .short O_GRID, 160
-    .word 0
+    .short O_AIR, 4, 0, 0
+    .short O_GAS, 2, 0, 0
+    .short O_GRID, 2, 0, 0
 
     .section .text.ocean, "ax", @progbits
     .balign 4
@@ -611,22 +656,23 @@ ocean_measure_gas:
     // There is some, or there was.
     ROWS_AHEAD(.Lgas_arrays, 3, a3, 3)
     movi a15, 0
-    addx4 a4, a3, a3
-    slli a4, a4, 5
+    ROWS(a4, a3)
     l32i a5, a2, O_GAS
     l32i a9, a2, O_GRID
     l32i a8, a2, O_AIR
     add a5, a5, a4
     add a9, a9, a4
     addx2 a8, a4, a8
-    movi a10, 40
+    l32i a10, a2, O_ACROSS
+    srli a10, a10, 1
     mov a11, a5
     loop a10, .Lgas_clear
     s32i a15, a11, 0
     addi a11, a11, 4
 .Lgas_clear:
     beqz a7, .Lgas_next
-    movi a10, 20
+    l32i a10, a2, O_ACROSS
+    srli a10, a10, 2
 .Lgas_cells:
     l32i a11, a8, 0
     l32i a12, a8, 4
@@ -659,7 +705,8 @@ ocean_measure_gas:
     bnez a10, .Lgas_cells
 .Lgas_next:
     addi a3, a3, 1
-    movi a4, 79
+    l32i a4, a2, O_DOWN
+    addi a4, a4, -1
     blt a3, a4, .Lgas_row
     retw
     .size ocean_measure_gas, . - ocean_measure_gas
@@ -699,20 +746,24 @@ ocean_widen:
 ocean_field:
     entry a1, 64
     s32i a3, a1, F_ROW
-    addx4 a4, a3, a3
-    slli a3, a4, 5
-    slli a4, a4, 4
-    s32i a4, a1, F_NARROW
+    l32i a4, a2, O_ACROSS
     l32i a15, a2, O_CHIP
+    mull a4, a4, a3
     l32i a7, a2, O_GRID
+    slli a3, a4, 1
+    s32i a4, a1, F_NARROW
     add a6, a15, a3
     add a7, a7, a3
     s32i a7, a1, F_GRID
+    // The tables lie after the depths.
+    l32i a8, a2, O_CELLS
+    addx2 a15, a8, a15
 
     // The slope of the depth and the shear between the cells on either side...
     addi a8, a6, -2
     addi a9, a6, 2
-    FAR(a10, a7, G_DRIFT_Y - 2)
+    DRIFT_Y_AT(a10, a7)
+    addi a10, a10, -2
     addi a11, a10, 4
     AT(a12, a15, ROW_LEAN)
     AT(a13, a15, ROW_SHEAR)
@@ -720,7 +771,7 @@ ocean_field:
     MASK(a5)
     s32i a5, a1, F_PS
     ee.vld.128.ip q7, a14, 0
-    movi a5, 10
+    GROUPS(a5)
     loop a5, .Lfield_across
     ee.ld.128.usar.ip q0, a8, 16
     ee.vld.128.ip q1, a8, 0
@@ -741,16 +792,18 @@ ocean_field:
     ee.vst.128.ip q3, a13, 16
 .Lfield_across:
     // ... and above and below.
-    AT(a8, a6, 160)
-    addi a9, a8, -128
-    addi a9, a9, -128
-    addi a9, a9, -64
-    FAR(a10, a7, G_DRIFT_X + 160)
-    addmi a11, a10, -256
-    addi a11, a11, -64
+    l32i a5, a2, O_ACROSS
+    slli a5, a5, 1
+    add a8, a6, a5
+    sub a9, a8, a5
+    sub a9, a9, a5
+    DRIFT_X_AT(a10, a7)
+    add a10, a10, a5
+    sub a11, a10, a5
+    sub a11, a11, a5
     AT(a12, a15, ROW_DOWN)
     AT(a13, a15, ROW_ASIDE)
-    movi a5, 10
+    GROUPS(a5)
     loop a5, .Lfield_down
     ee.vld.128.ip q0, a8, 16
     ee.vld.128.ip q1, a9, 16
@@ -764,7 +817,7 @@ ocean_field:
     mov a8, a6
     addmi a9, a15, STEEPS
     AT(a10, a15, ROW_STEEP)
-    movi a5, 10
+    GROUPS(a5)
     loop a5, .Lfield_steep
     ee.vld.128.ip q1, a8, 16
     nop
@@ -787,9 +840,9 @@ ocean_field:
 #define SHIFT(lean, shear, along, label) \
     AT(a8, a15, lean); \
     AT(a9, a15, shear); \
-    FAR(a10, a7, along); \
+    along(a10, a7); \
     AT(a11, a15, ROW_STEEP); \
-    movi a5, 10; \
+    GROUPS(a5); \
     loop a5, label; \
     ee.zero.qacc; \
     ee.vld.128.ip q0, a8, 16; \
@@ -804,8 +857,8 @@ ocean_field:
     ee.vst.128.ip q0, a12, 16; \
 label:
     AT(a12, a15, ROW_FAR_X)
-    SHIFT(ROW_LEAN, ROW_SHEAR, G_DRIFT_X, .Lfield_far_x)
-    SHIFT(ROW_DOWN, ROW_ASIDE, G_DRIFT_Y, .Lfield_far_y)
+    SHIFT(ROW_LEAN, ROW_SHEAR, DRIFT_X_AT, .Lfield_far_x)
+    SHIFT(ROW_DOWN, ROW_ASIDE, DRIFT_Y_AT, .Lfield_far_y)
 
     // How fast it wears the patterns down: by shearing, and with the depth.
     ssai 6
@@ -820,7 +873,7 @@ label:
     AT(a11, a15, KEEPS)
     AT(a12, a15, ROW_KEEP)
     movi a13, 12
-    movi a5, 10
+    GROUPS(a5)
     loop a5, .Lfield_keep
     ee.vld.128.ip q0, a8, 16
     ee.vld.128.ip q1, a9, 16
@@ -854,6 +907,8 @@ label:
     addi a5, a5, 1
     TURN_AHEAD(.Lfields_arrays, 18, a5, a4, 9)
     l32i a15, a2, O_CHIP
+    l32i a5, a2, O_CELLS
+    addx2 a15, a5, a15
 
     // Now the frame: a14 is where the row starts in its first plane.
     l32i a4, a1, F_NARROW
@@ -865,7 +920,7 @@ label:
     ee.vld.128.ip q7, a13, 0
     AT(a8, a15, ROW_FAR_X)
 #define PACK(to, label, flip) \
-    movi a5, 5; \
+    HALVES(a5); \
     loop a5, label; \
     ee.vld.128.ip q0, a8, 16; \
     ee.vld.128.ip q1, a8, 16; \
@@ -876,24 +931,26 @@ label:
 label:
 #define FLIP ee.xorq q0, q0, q7;
 #define PLAIN
-    FAR(a9, a14, 5 * PLANE)
+    PLANE_AT(a9, a14, 5)
     PACK(a9, .Lfield_pack_x, FLIP)
-    FAR(a9, a14, 7 * PLANE)
+    PLANE_AT(a9, a14, 7)
     PACK(a9, .Lfield_pack_y, FLIP)
     l32i a8, a2, O_GAS
     add a8, a8, a3
     mov a9, a14
     PACK(a9, .Lfield_gas, PLAIN)
-    FAR(a8, a7, G_DENSITY)
-    FAR(a9, a14, 6 * PLANE)
+    DENSITY_AT(a8, a7)
+    PLANE_AT(a9, a14, 6)
     PACK(a9, .Lfield_density, PLAIN)
 
     // How churned it is.
+    // The second of the two lies right after the first, however long a row is.
     AT(a8, a15, ROW_FAR_X)
-    AT(a9, a15, ROW_FAR_Y)
+    l32i a9, a2, O_ACROSS
+    addx2 a9, a9, a8
     l32i a10, a2, O_GAS
     add a10, a10, a3
-    FAR(a11, a14, 8 * PLANE)
+    PLANE_AT(a11, a14, 8)
     AT(a13, a15, C_CHURN)
     ee.vld.128.ip q5, a13, 16
     ee.vld.128.ip q6, a13, 16
@@ -914,7 +971,7 @@ label:
     ee.srcmb.s16.qacc to, a12, 0; \
     ee.vmin.s16 to, to, q3
     // a13 is at the 255.
-    movi a5, 5
+    HALVES(a5)
     loop a5, .Lfield_churn
     CHURN(q0)
     ee.vst.128.ip q0, a1, 0
@@ -931,10 +988,10 @@ label:
     ee.vld.128.ip q6, a13, 16
     addi a10, a13, 16
     ee.vld.128.ip q7, a10, 0
-    FAR(a11, a14, 9 * PLANE)
+    PLANE_AT(a11, a14, 9)
     movi a12, 7
     ee.zero.q q4
-    movi a5, 5
+    HALVES(a5)
     loop a5, .Lfield_depth
     ee.vld.128.ip q0, a8, 16
     ee.ldqa.s16.128.ip a13, 0
@@ -967,10 +1024,10 @@ label:
     l32i a8, a2, O_TRACKS
     add a8, a8, a4
 #define FOLLOW(n, along, label) \
-    FAR(a9, a14, ((n) + 1) * PLANE); \
-    FAR(a10, a7, along); \
+    PLANE_AT(a9, a14, (n) + 1); \
+    along(a10, a7); \
     AT(a13, a15, ROW_KEEP); \
-    movi a5, 5; \
+    HALVES(a5); \
     loop a5, label; \
     ee.vld.128.ip q0, a8, 0; \
     ee.zero.q q1; \
@@ -997,13 +1054,19 @@ label:
     ee.vst.128.ip q0, a8, 16; \
     ee.vst.128.ip q0, a9, 16; \
 label:
-    FOLLOW(0, G_DRIFT_X, .Lfield_follow_0)
-    AT(a8, a8, PLANE - 80)
-    FOLLOW(1, G_DRIFT_Y, .Lfield_follow_1)
-    AT(a8, a8, PLANE - 80)
-    FOLLOW(2, G_DRIFT_X, .Lfield_follow_2)
-    AT(a8, a8, PLANE - 80)
-    FOLLOW(3, G_DRIFT_Y, .Lfield_follow_3)
+// The same row of the next record.
+#define NEXT_TRACK \
+    l32i a5, a2, O_CELLS; \
+    add a8, a8, a5; \
+    l32i a5, a2, O_ACROSS; \
+    sub a8, a8, a5
+    FOLLOW(0, DRIFT_X_AT, .Lfield_follow_0)
+    NEXT_TRACK
+    FOLLOW(1, DRIFT_Y_AT, .Lfield_follow_1)
+    NEXT_TRACK
+    FOLLOW(2, DRIFT_X_AT, .Lfield_follow_2)
+    NEXT_TRACK
+    FOLLOW(3, DRIFT_Y_AT, .Lfield_follow_3)
     l32i a5, a1, F_PS
     UNMASK(a5)
     retw
@@ -1021,13 +1084,13 @@ ocean_carry:
     l32i a6, a2, O_EDGES
     l32i a7, a2, O_TOP
     l32i a8, a2, O_FRAME
+    l32i a9, a2, O_ACROSS
+    l32i a15, a2, O_CELLS
     addx4 a5, a3, a5
-    addx4 a7, a7, a7
-    slli a7, a7, 4
-    addi a9, a7, -128
-    addi a9, a9, -32
+    mull a7, a7, a9
+    slli a9, a9, 1
+    sub a9, a7, a9
     AT(a8, a8, PLANES)
-    movi a15, PLANE
 .Lcarry:
     bge a3, a6, .Lcarry_end
     l32i a10, a5, 0
@@ -1059,42 +1122,24 @@ ocean_carry:
     .section .rodata
     .balign 4
 .Lfields_arrays:
-    .short O_GRID, 160
-    .word G_DRIFT_X
-    .short O_FRAME, 80
-    .word PLANES + 0 * PLANE
-    .short O_FRAME, 80
-    .word PLANES + 1 * PLANE
-    .short O_FRAME, 80
-    .word PLANES + 2 * PLANE
-    .short O_GRID, 160
-    .word G_DRIFT_Y
-    .short O_FRAME, 80
-    .word PLANES + 3 * PLANE
-    .short O_FRAME, 80
-    .word PLANES + 4 * PLANE
-    .short O_FRAME, 80
-    .word PLANES + 5 * PLANE
-    .short O_GRID, 160
-    .word G_DENSITY
-    .short O_FRAME, 80
-    .word PLANES + 6 * PLANE
-    .short O_FRAME, 80
-    .word PLANES + 7 * PLANE
-    .short O_FRAME, 80
-    .word PLANES + 8 * PLANE
-    .short O_GAS, 160
-    .word 0
-    .short O_FRAME, 80
-    .word PLANES + 9 * PLANE
-    .short O_TRACKS, 80
-    .word 0 * PLANE
-    .short O_TRACKS, 80
-    .word 1 * PLANE
-    .short O_TRACKS, 80
-    .word 2 * PLANE
-    .short O_TRACKS, 80
-    .word 3 * PLANE
+    .short O_GRID, 2, G_DEPTH, 4
+    .short O_FRAME, 1, PLANES, 0
+    .short O_FRAME, 1, PLANES, 1
+    .short O_FRAME, 1, PLANES, 2
+    .short O_GRID, 2, G_DEPTH, 6
+    .short O_FRAME, 1, PLANES, 3
+    .short O_FRAME, 1, PLANES, 4
+    .short O_FRAME, 1, PLANES, 5
+    .short O_GRID, 2, G_DEPTH, 2
+    .short O_FRAME, 1, PLANES, 6
+    .short O_FRAME, 1, PLANES, 7
+    .short O_FRAME, 1, PLANES, 8
+    .short O_GAS, 2, 0, 0
+    .short O_FRAME, 1, PLANES, 9
+    .short O_TRACKS, 1, 0, 0
+    .short O_TRACKS, 1, 0, 1
+    .short O_TRACKS, 1, 0, 2
+    .short O_TRACKS, 1, 0, 3
 
     .section .text.ocean, "ax", @progbits
     .balign 4
@@ -1103,14 +1148,17 @@ ocean_carry:
 ocean_fields:
     entry a1, 48
     l32i a15, a2, O_CHIP
+    l32i a11, a2, O_CELLS
     l32i a10, a2, O_STEEP
-    addmi a11, a15, STEEPS
+    addx2 a11, a11, a15
     // As deep as it goes, and no further: 1600.
     movi a12, 201
     call8 ocean_widen
     // How much of a pattern lasts in a step, by how fast it wears down, from 9 on
     // and in 1/4096.
     l32i a15, a2, O_CHIP
+    l32i a8, a2, O_CELLS
+    addx2 a15, a8, a15
     AT(a8, a15, KEEPS)
     l32i a4, a2, O_TICKS
     l32i a5, a2, O_AGAIN
@@ -1131,7 +1179,7 @@ ocean_fields:
     s32i a9, a8, 0
     addi a8, a8, 4
 .Lfields_keep:
-    AT(a9, a15, CONSTANTS)
+    AT(a9, a15, F_CONSTANTS)
     PLACE(a8, .Lfields_table)
     MASK(a14)
     SPREAD(7, .Lfields_constants)
@@ -1160,18 +1208,21 @@ ocean_fields:
 
     // The two rows above the water may hold an older frame.
     l32i a3, a2, O_TOP
-    addx4 a4, a3, a3
-    slli a4, a4, 4
+    l32i a6, a2, O_ACROSS
     l32i a5, a2, O_FRAME
+    mull a4, a3, a6
     add a5, a5, a4
-    addi a5, a5, PLANES - 160
+    addmi a5, a5, PLANES
+    sub a5, a5, a6
+    sub a5, a5, a6
     movi a7, CARRIED
 .Lfields_above:
     mov a10, a5
-    movi a11, 10
+    GROUPS(a11)
     movi a12, 0
     call8 ocean_fill
-    addmi a5, a5, PLANE
+    l32i a8, a2, O_CELLS
+    add a5, a5, a8
     addi a7, a7, -1
     bnez a7, .Lfields_above
     mov a10, a2
@@ -1185,11 +1236,12 @@ ocean_fields:
     call8 ocean_field
     // A cell at the rim takes after one up to four rows further down.
     addi a3, a3, 1
-    movi a5, 79
-    addx4 a12, a3, a3
-    slli a12, a12, 4
+    l32i a5, a2, O_DOWN
+    l32i a12, a2, O_ACROSS
+    addi a5, a5, -1
+    mull a12, a12, a3
     blt a3, a5, .Lfields_known
-    movi a12, CELLS
+    l32i a12, a2, O_CELLS
 .Lfields_known:
     mov a10, a2
     mov a11, a4
@@ -1201,15 +1253,15 @@ ocean_fields:
 
 // Light falls in half of the rows each step, in samples of a third of a cell. The
 // tables after them are what a ray leaves, for each place it can have among eight
-// samples, and how much light comes down to each depth.
+// samples, and how much light comes down to each depth. They start `O_TABLES`
+// into `chip`: no earlier than on the first watch, and past the samples.
 #define SHAFTS 0
-#define SHAFT 480
-#define KERNELS 20480
-#define BEAMS 24576
-#define ROW_BEAM 25600
-#define SAMPLES 25856
-#define C_LIGHT 26112
-#define WIDE 240
+#define TABLES 20480
+#define KERNELS 0
+#define BEAMS 4096
+#define ROW_BEAM 5120
+#define SAMPLES 5376
+#define C_LIGHT 5632
 
     .section .rodata
     .balign 4
@@ -1248,7 +1300,7 @@ ocean_ray:
     srai a6, a6, 9
     l32i a9, a2, O_TICK
     max a6, a6, a7
-    movi a10, 80
+    l32i a10, a2, O_DOWN
     xor a9, a9, a6
     extui a9, a9, 0, 1
     add a6, a6, a9
@@ -1260,10 +1312,11 @@ ocean_ray:
     movi a12, -768
     srai a11, a11, 10
     add a5, a5, a11
-    movi a13, 60160 - 768
+    l32i a13, a2, O_SHAFT_END
+    addmi a13, a13, -768
     add a12, a5, a12
     bltu a13, a12, .Lray_end
-    movi a14, 81
+    addi a14, a10, 1
     sub a14, a14, a6
     srli a14, a14, 1
     addi a15, a14, -1
@@ -1282,14 +1335,16 @@ ocean_ray:
     addi a14, a14, 1
 .Lray_inside:
     srli a6, a6, 1
-    slli a9, a6, 4
-    sub a9, a9, a6
+    // A row of samples: three to a cell, two bytes each.
+    l32i a13, a2, O_ACROSS
     l32i a10, a2, O_CHIP
-    slli a9, a9, 5
+    addx2 a13, a13, a13
+    l32i a7, a2, O_TABLES
+    slli a13, a13, 1
+    mull a9, a6, a13
+    add a7, a7, a10
     add a6, a9, a10
-    addmi a7, a10, KERNELS
     movi a12, 127 * 32
-    movi a13, SHAFT
     MASK(a15)
     loop a14, .Lray
     slli a11, a5, 1
@@ -1321,11 +1376,14 @@ ocean_ray:
 ocean_renew:
     entry a1, 32
     l32i a4, a2, O_CHIP
+    l32i a9, a2, O_ACROSS
+    l32i a8, a2, O_TABLES
     srli a5, a3, 1
-    slli a6, a5, 4
-    sub a6, a6, a5
-    slli a6, a6, 5
-    add a6, a6, a4
+    addx2 a9, a9, a9
+    mull a5, a5, a9
+    add a4, a4, a8
+    sub a6, a4, a8
+    addx2 a6, a5, a6
     AT(a7, a4, SAMPLES)
     AT(a8, a4, C_LIGHT)
     ssai 3
@@ -1333,7 +1391,9 @@ ocean_renew:
     ee.vld.128.ip q5, a8, 16
     ee.vld.128.ip q6, a8, 16
     ee.vld.128.ip q7, a8, 16
-    movi a9, 16
+    // Sixteen samples at a time, and one more of those than there are.
+    srli a9, a9, 4
+    addi a9, a9, 1
     loop a9, .Lrenew
     ee.vld.128.ip q0, a6, 16
     ee.vld.128.ip q1, a6, 16
@@ -1354,25 +1414,30 @@ ocean_renew:
     UNMASK(a15)
     AT(a7, a4, SAMPLES + 3)
     l32i a5, a2, O_RAYS
-    slli a6, a3, 8
-    slli a8, a3, 4
-    sub a6, a6, a8
+    l32i a9, a2, O_ACROSS
+    addx2 a6, a9, a9
+    mull a6, a6, a3
     add a5, a5, a6
-    movi a9, 20
+    // The three thirds, one after the other.
+    add a13, a5, a9
+    add a14, a13, a9
+    srli a9, a9, 2
     loop a9, .Lrenew_parts
 #define PART(n) \
     l8ui a10, a7, (n) * 3; \
     l8ui a11, a7, (n) * 3 + 1; \
     l8ui a12, a7, (n) * 3 + 2; \
     s8i a10, a5, (n); \
-    s8i a11, a5, (n) + 80; \
-    s8i a12, a5, (n) + 160
+    s8i a11, a13, (n); \
+    s8i a12, a14, (n)
     PART(0)
     PART(1)
     PART(2)
     PART(3)
     addi a7, a7, 12
     addi a5, a5, 4
+    addi a13, a13, 4
+    addi a14, a14, 4
 .Lrenew_parts:
     retw
     .size ocean_renew, . - ocean_renew
@@ -1385,15 +1450,20 @@ ocean_renew:
 ocean_linger:
     entry a1, 48
     l32i a4, a2, O_CHIP
-    addx4 a5, a3, a3
-    slli a5, a5, 4
+    l32i a5, a2, O_ACROSS
+    l32i a8, a2, O_TABLES
+    mull a5, a5, a3
     l32i a6, a2, O_FRAME
+    l32i a7, a2, O_CELLS
+    add a4, a4, a8
     add a6, a6, a5
-    FAR(a7, a6, PLANES + 9 * PLANE)
+    addx8 a7, a7, a7
+    add a7, a7, a6
+    addmi a7, a7, PLANES
     addmi a8, a4, BEAMS
     addmi a9, a4, ROW_BEAM
     MASK(a15)
-    movi a10, 5
+    HALVES(a10)
     loop a10, .Llinger_beam
     ee.vld.128.ip q0, a7, 16
     ee.zero.q q1
@@ -1410,15 +1480,19 @@ ocean_linger:
     // a3 is three times as far, for the rows of samples.
     addx2 a5, a5, a5
     l32i a7, a2, O_RAYS
+    l32i a13, a2, O_CELLS
     add a7, a7, a5
-    FAR(a8, a7, 19200)
+    // What there was is as many samples further on, and the light has the
+    // plane after those that are carried.
+    addx2 a8, a13, a13
+    add a8, a8, a7
     l32i a10, a2, O_SUN
+    l32i a6, a2, O_FRAME
     add a10, a10, a5
-    slli a5, a3, 5
-    addx4 a5, a5, a5
     add a6, a6, a5
-    addmi a6, a6, 32512
-    addmi a6, a6, PLANES + CARRIED * PLANE - 32512
+    addx4 a13, a13, a13
+    addx2 a6, a13, a6
+    addmi a6, a6, PLANES
     AT(a11, a4, C_LIGHT + 48)
     addi a12, a11, 16
     // 256 parts of what comes and of what is left.
@@ -1434,7 +1508,7 @@ ocean_linger:
     movi a3, 3
 .Llinger:
     addmi a9, a4, ROW_BEAM
-    movi a5, 5
+    HALVES(a5)
     loop a5, .Llinger_samples
     ee.vld.128.ip q0, a7, 16
     ee.vld.128.ip q2, a8, 0
@@ -1483,16 +1557,11 @@ ocean_linger:
     .section .rodata
     .balign 4
 .Llight_arrays:
-    .short O_RAYS, 240
-    .word 0
-    .short O_RAYS, 240
-    .word 19200
-    .short O_SUN, 240
-    .word 0
-    .short O_FRAME, 240
-    .word PLANES + CARRIED * PLANE
-    .short O_FRAME, 80
-    .word PLANES + 9 * PLANE
+    .short O_RAYS, 3, 0, 0
+    .short O_RAYS, 3, 0, 3
+    .short O_SUN, 3, 0, 0
+    .short O_FRAME, 3, PLANES, CARRIED
+    .short O_FRAME, 1, PLANES, 9
 
     .section .text.ocean, "ax", @progbits
     .balign 4
@@ -1501,28 +1570,43 @@ ocean_linger:
 ocean_light:
     entry a1, 48
     l32i a4, a2, O_CHIP
+    // The tables come after the samples of half the rows, three bytes for each
+    // cell, and what is read past their end.
+    l32i a8, a2, O_CELLS
+    movi a9, TABLES
+    addx2 a8, a8, a8
+    addmi a8, a8, 256
+    addi a8, a8, 63
+    srli a8, a8, 8
+    slli a8, a8, 8
+    max a8, a8, a9
+    s32i a8, a2, O_TABLES
     // Where the light will fall.
     l32i a5, a2, O_TOP
+    l32i a13, a2, O_ACROSS
+    l32i a11, a2, O_DOWN
     srli a5, a5, 1
-    slli a6, a5, 4
-    sub a6, a6, a5
-    slli a6, a6, 5
-    add a10, a6, a4
-    // Rows of 30 vectors, and what the last one is read past its end.
-    movi a11, 40
+    addx2 a13, a13, a13
+    mull a6, a5, a13
+    srli a11, a11, 1
+    addx2 a10, a6, a4
+    // Rows of three vectors for each eight cells, and what the last one is
+    // read past its end.
     sub a11, a11, a5
-    slli a13, a11, 5
-    slli a11, a11, 1
-    sub a11, a13, a11
+    srli a13, a13, 3
+    mull a11, a11, a13
     addi a11, a11, 4
     movi a12, 0
     call8 ocean_fill
     l32i a10, a2, O_BEAM
-    addmi a11, a4, BEAMS
+    l32i a11, a2, O_TABLES
+    add a11, a11, a4
+    addmi a11, a11, BEAMS
     movi a12, 32
     call8 ocean_widen
     // Five samples a ray, shifted by up to seven.
-    addmi a7, a4, KERNELS
+    l32i a7, a2, O_TABLES
+    add a7, a7, a4
     MASK(a15)
     ee.zero.q q0
     movi a8, 0
@@ -1546,7 +1630,9 @@ ocean_light:
 .Llight_place:
     addi a8, a8, 2
     bnei a8, 16, .Llight_places
-    AT(a9, a4, C_LIGHT)
+    l32i a9, a2, O_TABLES
+    add a9, a9, a4
+    AT(a9, a9, C_LIGHT)
     PLACE(a8, .Llight_table)
     SPREAD(5, .Llight_constants)
     UNMASK(a15)
@@ -1556,12 +1642,15 @@ ocean_light:
     addi a3, a3, 4
     s32i a3, a1, T_SURFACE
     movi a4, 7 * 256
-    movi a5, 75
+    // From the third cell to the fourth from the end.
+    l32i a5, a2, O_ACROSS
+    addi a5, a5, -5
 .Llight_cell:
     s32i a5, a1, T_CELLS
     // The rays only need what is on the chip. Meanwhile the first rows of what
     // they light up are fetched, two rows of an array with each cell.
-    movi a8, 75
+    l32i a8, a2, O_ACROSS
+    addi a8, a8, -5
     sub a5, a8, a5
     movi a9, 5
     quou a8, a5, a9
@@ -1616,14 +1705,16 @@ ocean_light:
     // The two rows above the water may hold an older frame.
     l32i a3, a2, O_TOP
     addi a4, a3, -2
-    slli a5, a4, 8
-    slli a6, a4, 4
-    sub a5, a5, a6
+    l32i a11, a2, O_ACROSS
+    l32i a6, a2, O_CELLS
+    addx2 a11, a11, a11
+    mull a5, a4, a11
     l32i a10, a2, O_FRAME
+    addx4 a6, a6, a6
     add a10, a10, a5
-    addmi a10, a10, 32512
-    addmi a10, a10, PLANES + CARRIED * PLANE - 32512
-    movi a11, 30
+    addx2 a10, a6, a10
+    addmi a10, a10, PLANES
+    srli a11, a11, 3
     movi a12, 0
     call8 ocean_fill
 .Llight_row:
@@ -1639,7 +1730,7 @@ ocean_light:
     call8 ocean_linger
     ROWS_AHEAD(.Llight_arrays, 5, a3, 5)
     addi a3, a3, 1
-    movi a4, 80
+    l32i a4, a2, O_DOWN
     blt a3, a4, .Llight_row
     retw
     .size ocean_light, . - ocean_light

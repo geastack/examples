@@ -24,8 +24,9 @@ export class Ear {
     let moving: i32 = 0
 
     for (let go: i32 = 0; go < goes; go++) {
+      // A small sea has fewer particles than one stride.
       this.at += 2728
-      if (this.at > last) {
+      while (last > 0 && this.at > last) {
         this.at -= last
       }
 

@@ -16,6 +16,7 @@
 // step of `pace` ticks moves the water and wears off its memory accordingly.
 import { Simd } from '@geastack/core'
 import { boatWords } from './boat'
+import { Bezel, cell, margin } from './bezel'
 
 // All that moves the water, in native/ocean_motion.S and ocean_water.S.
 // Returns how many of the passes of a step it did.
@@ -24,16 +25,12 @@ declare function oceanStep(water: Water, tilt: f32, lift: f32): i32
 // in native/ocean_light.S, ocean_drops.S and ocean_motion.S.
 declare function oceanOptics(water: Water, frame: Int32Array): i32
 
-export const N: i32 = 80
 export const S: f32 = 3600 / 466
 // Eight particles fill two cells. Weights are in eighths of a cell, so one
 // particle adds 64 and a full cell holds 256.
 export const capacity: i32 = 8192
 // From one number about a particle to the next one.
 const apart: i32 = 9024
-const cells: i32 = 6400
-// The cells below this have a row underneath.
-const last: i32 = 6320
 const LOW: i32 = -32768
 const HIGH: i32 = 32767
 // Particles in hand at once, and where the numbers about them are.
@@ -51,14 +48,15 @@ const highOf: i32 = 3328
 // comes through a cache that the picture fills at the same time. So one block
 // of it is, in turn, what the particles leave at the faces of one direction, the
 // rows that the pressure is being worked out for, and what the faces gain. The
-// particles in hand come after that, and then what a masked index could reach.
-const spareAt: i32 = 12800
-const chipSize: i32 = 16552
-// Everything about the pressure in as many rows as the most sweeps are behind.
-const windowSize: i32 = 2880
-const pressedAt: i32 = 2880
-const lackAt: i32 = 5760
+// particles in hand come after that, in so many lanes, and then what a masked
+// index could reach: no less than this.
+const spareSize: i32 = 3752
+const leastChip: i32 = 16640
+const longGrid: i32 = 6500
+// Everything about the pressure is kept in as many rows as the most sweeps are
+// behind: twice that, the row above them and a band.
 const mostSweeps: i32 = 13
+const windowRows: i32 = 36
 // Over-relaxation: a cell gives way 1.72 / 4 of what it takes in too much.
 const eager: i32 = 28180
 // Particles reach the grids at random. A mask that every cell fits in proves
@@ -67,10 +65,6 @@ const eager: i32 = 28180
 const inside: i32 = 8191
 const faceSize: i32 = 8320
 
-// Positions count from the middle of the dial.
-export const center: i32 = 20480
-const radius: i32 = 19881
-const perRadius: f32 = 1 / 19881
 const rimSize: i32 = 512
 const anyRim: i32 = 511
 const leftOf: i32 = 512
@@ -105,33 +99,56 @@ export const lightPlane: i32 = 10
 
 // Strikes that fit into one request.
 export const taps: i32 = 8
-const shaftWidth: i32 = 240
-const shaftsAt: i32 = 19200
-
-export const sunBytes: i32 = shaftsAt
-
-export const dropsAt: i32 = cellsAt + 20800
 export const maxDrops: i32 = 640
-export const pearlsAt: i32 = dropsAt + maxDrops
 export const maxPearls: i32 = 64
-// Then the boat's picture.
-export const boatAt: i32 = pearlsAt + maxPearls
-// And the rows that the hand-written painter gets shaded ahead, 592 words each,
-// where a line of the cache starts.
-export const laidAt: i32 = (boatAt + boatWords + 15) & -16
 export const maxLaid: i32 = 28
-export const frameWords: i32 = laidAt + maxLaid * 592
+// The words of a row that the hand-written painter gets shaded ahead.
+const laidWords: i32 = 592
+// The planes of a frame: those of the cells and three of light.
+const planes: i32 = 13
 
-// What a cell knows, in lanes of 16 bits: planes of 80 rows of 80. The weight
-// around it, 256 when it is full, comes first, with room for masked indices.
+// What a cell knows, in lanes of 16 bits: a plane each. The weight around it,
+// 256 when it is full, comes first, with room for masked indices. Then how deep
+// it lies, how dense it is, how far the water moves in a step, in 1/4096 cell
+// across and down, and what turns its weight into a density.
 const depthAt: i32 = 8320
-const densityAt: i32 = 14720
-// How far the water moves in a step, in 1/4096 cell.
-const driftX: i32 = 21120
-const driftY: i32 = 27520
-// Where it came from, in x and y, for both patterns.
-const shareAt: i32 = 33920
-const gridSize: i32 = 40320
+
+// Where everything lies for a grid of so many cells: in a frame, in the grid
+// and on the chip.
+export class Layout {
+  // Cells in a row, rows, and all of them.
+  across: i32
+  down: i32
+  cells: i32
+  // Samples of light in a row, three to a cell, and the bytes of all of them.
+  shaft: i32
+  sunBytes: i32
+  // In a frame, in words: the drops, the bubbles, the boat's picture, and the
+  // rows that are shaded ahead, where a line of the cache starts.
+  dropsAt: i32
+  pearlsAt: i32
+  boatAt: i32
+  laidAt: i32
+  frameWords: i32
+
+  constructor(bezel: Bezel) {
+    this.across = bezel.cellsX
+    this.down = bezel.cellsY
+    this.cells = this.across * this.down
+    this.shaft = 3 * this.across
+    this.sunBytes = this.shaft * this.down
+    this.dropsAt = cellsAt + ((planes * this.cells) >> 2)
+    this.pearlsAt = this.dropsAt + maxDrops
+    this.boatAt = this.pearlsAt + maxPearls
+    this.laidAt = (this.boatAt + boatWords + 15) & -16
+    this.frameWords = this.laidAt + maxLaid * laidWords
+  }
+
+  // Where a plane of the frame starts, in bytes.
+  plane(n: i32): i32 {
+    return cellsAt * 4 + n * this.cells
+  }
+}
 // Densities are 128 for a full cell. Below this there is more air than water.
 const thin: i32 = 58
 // This many cells of air side by side are sky wherever they are: a crest can
@@ -147,9 +164,14 @@ function wipe(array: Int16Array, from: i32, to: i32, value: i32) {
   }
 }
 
-// A row of cells, or the nearest one that takes part.
-function rowAt(row: i32, first: i32): i32 {
-  return row < first ? first : row > N ? N : row
+// A row of cells, or the nearest one that takes part, of `rows`.
+function rowAt(row: i32, first: i32, rows: i32): i32 {
+  return row < first ? first : row > rows ? rows : row
+}
+
+// The cell that a place is in, of a grid `across` cells wide.
+function cellAt(x: f32, y: f32, across: i32): i32 {
+  return (y | 0) * across + (x | 0)
 }
 
 function around(angle: f32): f32 {
@@ -213,13 +235,31 @@ export class Water {
   count: i32 = 0
   // Whether the hand-written passes do the particles.
   native = false
-  chip = Simd.lanes(chipSize)
-  lanes = new Int16Array(this.chip.buffer, spareAt * 2, chipSize - spareAt)
-  words = new Int32Array(this.chip.buffer, spareAt * 2, (chipSize - spareAt) / 2)
+  // The cells: how many in a row, how many rows, all of them, and those that
+  // have a row underneath.
+  layout: Layout
+  across: i32
+  down: i32
+  cells: i32
+  last: i32
+  // The middle of the sea, which positions count from, in 1/512 cell from the
+  // corner of the grid.
+  centerX: i32
+  centerY: i32
+  // Where on the chip the particles in hand are, in lanes.
+  spareAt: i32
+  // The lanes that everything about the pressure in one row takes, and all the
+  // rows in hand.
+  windowSize: i32
+  // The row the calm sea stands at.
+  standing: f32 = 44.7
+  chip: Int16Array
+  lanes: Int16Array
+  words: Int32Array
   picked = new Int16Array(block)
   // What the particles leave at the faces across one direction: weight and
   // momentum side by side, summed by one addition.
-  sums = new Int32Array(this.chip.buffer)
+  sums: Int32Array
   // 2^20 by a weight, which divides by it. Less than half a particle counts as
   // half a one.
   share = new Int16Array(2048)
@@ -227,24 +267,30 @@ export class Water {
   // each cell, and what a particle there gives up of its own.
   faceU = new Int16Array(faceSize)
   faceV = new Int16Array(faceSize)
-  baseU = new Int16Array(6528)
-  baseV = new Int16Array(6528)
+  baseU: Int16Array
+  baseV: Int16Array
   // How much more leaves each cell than enters, and the pressure that evens it
   // out, for some rows at a time. The cells are the squares of a chess board:
   // while one colour changes, the other holds still.
-  press = new Int16Array(this.chip.buffer, 0, windowSize)
-  pressed = new Int16Array(this.chip.buffer, pressedAt * 2, windowSize)
-  lack = new Int16Array(this.chip.buffer, lackAt * 2, windowSize)
-  wetRed = new Int16Array(this.chip.buffer, windowSize * 6, windowSize)
-  wetBlack = new Int16Array(this.chip.buffer, windowSize * 8, windowSize)
-  openRed = new Int16Array(6528)
-  openBlack = new Int16Array(6528)
+  press: Int16Array
+  pressed: Int16Array
+  lack: Int16Array
+  wetRed: Int16Array
+  wetBlack: Int16Array
+  openRed: Int16Array
+  openBlack: Int16Array
   // Where the whole cells of each row begin and end, for the assembly.
-  whole = new Int16Array(2 * N)
-  grid = new Int16Array(gridSize)
+  whole: Int16Array
+  grid: Int16Array
+  // Where its planes start: density, how far the water moves across and down,
+  // and what turns a weight into a density.
+  densityAt: i32
+  driftX: i32
+  driftY: i32
+  shareAt: i32
   // How far the ripples were carried, right and down for either of two records,
   // in units that `ride` makes a seventh of a texel. 128 is not at all.
-  tracks = new Uint8Array(4 * cells)
+  tracks: Uint8Array
   // Each cell's share of foam, and which rows spread some to themselves and to
   // the next.
   air = new Int32Array(8320)
@@ -254,9 +300,9 @@ export class Water {
   faceY = new Uint8Array(faceSize)
   room = new Uint8Array(faceSize)
   // The columns of each row that water can reach.
-  near = new Int32Array(N)
-  far = new Int32Array(N)
-  bottom = new Int32Array(N)
+  lefts: Int32Array
+  rights: Int32Array
+  bottom: Int32Array
   surface = new Int32Array(128)
   // The same, counted from the middle.
   skin = new Int16Array(128)
@@ -271,13 +317,13 @@ export class Water {
   shore = new Int16Array(rimSize)
   shores: i32 = 0
   // The first of both in each row, for the red cells and then for the black.
-  rimRows = new Int16Array(2 * N)
-  shoreRows = new Int16Array(2 * N)
+  rimRows: Int16Array
+  shoreRows: Int16Array
   // Cells above this one have been empty since they were last wiped.
   empty: i32 = 0
   // How far a column is from the middle, and what the bezel does to it there.
-  ramp = new Int16Array(N)
-  wind = new Int16Array(N)
+  ramp: Int16Array
+  wind: Int16Array
   // What a crowded cell pushes outwards, from which weight on, and what lasts of
   // a velocity, of 512.
   crowd: i32 = 0
@@ -289,31 +335,36 @@ export class Water {
   // Where the first of the rows in hand is in the whole grid.
   top0: i32 = 0
   // Cells cut by the glass or just past it, above the nearest whole cell.
-  edge = new Int32Array(900)
+  edge: Int32Array
   edges: i32 = 0
   // Light that arrives at each sample now, and what is left of it over time.
-  rays = new Uint8Array(shaftsAt * 2)
+  rays: Uint8Array
+  // Samples of light in a row, all of them, and the last place of 256 to a
+  // sample that light may still fall on.
+  shaft: i32
+  shaftsAt: i32
+  shaftEnd: i32
   kernel = new Int16Array(128)
   // Where a row keeps each of its samples, and how far light moves sideways in
   // two rows below each slope, in 1/256 sample.
-  slots = new Int16Array(264)
+  slots: Int16Array
   leans = new Int16Array(800)
   // How steeply it bends at each depth.
   steep = new Int16Array(2048)
   // What the patterns remember, by how fast the water wears them down.
   memory = new Int16Array(128)
   // Cells that air can be in, and the gas in each.
-  hollow = new Int16Array(cells)
+  hollow: Int16Array
   // Whether a row has air that no way from above leads to.
-  closed = new Uint8Array(N)
-  gas = new Int16Array(6528)
-  gassy = new Int32Array(N)
+  closed: Uint8Array
+  gas: Int16Array
+  gassy: Int32Array
   // The clock face as obstacles, one byte per shading sample.
   wall = new Uint8Array(256 * 72)
   wallTop: i32 = 69
   wallRows: i32 = 72
   // How much light they let through to each sample of the light from above.
-  sun = new Uint8Array(shaftsAt)
+  sun: Uint8Array
   // What depends on depth alone, 256 steps of 1.78 dial units each.
   // What reaches each depth of the light from above, of 776.
   beam = new Int16Array(256)
@@ -348,13 +399,121 @@ export class Water {
   push = new Wander()
   pull = new Wander()
   boatX: f32 = 355
+  // The outline of the sea. Positions are 512 to a cell: the box its corners
+  // are drawn around, their radius, and from where on a particle may be past it.
+  bezel: Bezel
+  coreX: i32 = 0
+  coreY: i32 = 0
+  radius: i32 = 19881
+  perRadius: f32 = 1 / 19881
+  brink: i32 = 24113
+  // How far the glass is from the middle in the twenty rows around the calm
+  // surface, in 1/256 cell, and the first of those rows.
+  chords = new Int16Array(20)
+  shoveTop: i32 = 36
+  // The same outline for the bubbles, in cells: the box, and the radius squared.
+  pearlBoxX: f32 = 0
+  pearlBoxY: f32 = 0
+  pearlReach: f32 = 1507.7752
+  // Where the boat drifts back to, and between which places it stays.
+  home: f32 = 330
+  port: f32 = 95
+  starboard: f32 = 505
   boatY: f32 = 325
   boatVx: f32 = 0
   boatVy: f32 = 0
   roll: f32 = 0
   spin: f32 = 0
 
-  constructor(perCell: number) {
+  constructor(perCell: number, bezel: Bezel = new Bezel(466, 466, -1)) {
+    const layout = new Layout(bezel)
+    const N: i32 = layout.across
+    const rows: i32 = layout.down
+    const cells: i32 = layout.cells
+    // No fewer lanes than a masked index could reach.
+    // And on a grid longer than the first watch's, room for what the faces gain
+    // without going round.
+    const chipSize: i32 =
+      cells > longGrid ? 3 * cells + N + 1024 : Math.max(leastChip, 2 * cells + spareSize)
+    const windowSize: i32 = windowRows * N
+
+    this.bezel = bezel
+    this.layout = layout
+    this.across = N
+    this.down = rows
+    this.cells = cells
+    this.last = cells - N
+    this.centerX = Math.round(((bezel.midX + margin) * 512) / cell)
+    this.centerY = Math.round(((bezel.midY + margin) * 512) / cell)
+    this.spareAt = 2 * cells
+    this.windowSize = windowSize
+    this.chip = Simd.lanes(chipSize)
+    this.lanes = new Int16Array(this.chip.buffer, this.spareAt * 2, chipSize - this.spareAt)
+    this.words = new Int32Array(this.chip.buffer, this.spareAt * 2, (chipSize - this.spareAt) / 2)
+    this.sums = new Int32Array(this.chip.buffer)
+    this.baseU = new Int16Array(cells + 128)
+    this.baseV = new Int16Array(cells + 128)
+    this.press = new Int16Array(this.chip.buffer, 0, windowSize)
+    this.pressed = new Int16Array(this.chip.buffer, windowSize * 2, windowSize)
+    this.lack = new Int16Array(this.chip.buffer, windowSize * 4, windowSize)
+    this.wetRed = new Int16Array(this.chip.buffer, windowSize * 6, windowSize)
+    this.wetBlack = new Int16Array(this.chip.buffer, windowSize * 8, windowSize)
+    this.openRed = new Int16Array(cells + 128)
+    this.openBlack = new Int16Array(cells + 128)
+    this.whole = new Int16Array(2 * rows)
+    this.densityAt = depthAt + cells
+    this.driftX = this.densityAt + cells
+    this.driftY = this.driftX + cells
+    this.shareAt = this.driftY + cells
+    this.grid = new Int16Array(this.shareAt + cells)
+    this.tracks = new Uint8Array(4 * cells)
+    this.lefts = new Int32Array(rows)
+    this.rights = new Int32Array(rows)
+    this.bottom = new Int32Array(N)
+    this.rimRows = new Int16Array(2 * rows)
+    this.shoreRows = new Int16Array(2 * rows)
+    this.ramp = new Int16Array(N)
+    this.wind = new Int16Array(N)
+    this.edge = new Int32Array(6 * (N + rows))
+    this.shaft = layout.shaft
+    this.shaftsAt = layout.sunBytes
+    this.shaftEnd = (layout.shaft - 5) * 256
+    this.rays = new Uint8Array(this.shaftsAt * 2)
+    this.slots = new Int16Array(layout.shaft + 24)
+    this.hollow = new Int16Array(cells)
+    this.closed = new Uint8Array(rows)
+    this.gas = new Int16Array(cells + 128)
+    this.gassy = new Int32Array(rows)
+    this.sun = new Uint8Array(this.shaftsAt)
+    this.coreX = (bezel.coreX * 85.3333) | 0
+    this.coreY = (bezel.coreY * 85.3333) | 0
+    this.radius = Math.round(bezel.corner * 85.3333)
+    this.perRadius = 1 / this.radius
+    // What the quarters leave out is up to 11 here.
+    this.brink = bezel.first ? 24113 : (((this.radius - 5.4) * (this.radius - 5.4)) / 16384) | 0
+    this.pearlBoxX = this.coreX / 512
+    this.pearlBoxY = this.coreY / 512
+    this.pearlReach = (this.radius / 512) * (this.radius / 512)
+    // The boat keeps to the middle of a sea that is narrower than the first.
+    const reach: f32 = bezel.first ? 1 : bezel.halfX / 233
+    const amid: f32 = (bezel.midX * 600) / 466
+
+    this.boatX = amid + 55 * reach
+    this.home = amid + 30 * reach
+    this.port = amid - 205 * reach
+    this.starboard = amid + 205 * reach
+    // The calm sea stands a little below the middle, as far as the glass is tall.
+    const middle: f32 = this.centerY / 512
+
+    this.standing = calmRow(bezel)
+    this.shoveTop = Math.max(1, Math.min(rows - 21, (this.standing | 0) - 8))
+    for (let j: i32 = this.shoveTop; j < this.shoveTop + 20; j++) {
+      const off: f32 = j + 0.5 - middle
+      const chord: f32 = bezel.first ? Math.sqrt(1508 - off * off) : bezel.chord(off, 0, false)
+
+      this.chords[j - this.shoveTop] = (chord * 256) | 0
+    }
+
     this.carve()
     this.fill(perCell)
     this.bendLight()
@@ -386,9 +545,9 @@ export class Water {
       this.leans[n] = Math.round(((eta * ix + normal * nx) / (eta * iy + normal * ny)) * 1536)
     }
 
-    for (let sample: i32 = 1; sample < shaftWidth; sample++) {
+    for (let sample: i32 = 1; sample < this.shaft; sample++) {
       // The kernel reaches two samples to either side.
-      this.slots[sample + 2] = ((sample - 1) % 3) * N + (((sample - 1) / 3) | 0)
+      this.slots[sample + 2] = ((sample - 1) % 3) * this.across + (((sample - 1) / 3) | 0)
     }
 
     for (let d: i32 = 0; d < 2048; d++) {
@@ -396,7 +555,7 @@ export class Water {
       this.steep[d] = Math.round(1024000 / (64 + d))
     }
 
-    for (let at: i32 = 0; at < cells; at++) {
+    for (let at: i32 = 0; at < this.cells; at++) {
       this.hollow[at] = this.room[at] > 16 ? 1 : 0
     }
 
@@ -418,25 +577,32 @@ export class Water {
   }
 
   carve() {
-    const r: f32 = radius / 512
+    const bezel = this.bezel
+    const N: i32 = this.across
+    const rows: i32 = this.down
+    const cells: i32 = this.cells
+    const shareAt: i32 = this.shareAt
+    // The middle of the sea, in cells, and that of the cells next to it.
+    const midX: f32 = this.centerX / 512
+    const midY: f32 = this.centerY / 512
+    const amidX: f32 = midX - 0.5
+    const amidY: f32 = midY - 0.5
 
-    for (let j: i32 = 1; j < N - 1; j++) {
-      const off: f32 = j - 39.5
-      const left: f32 = (r + 2) * (r + 2) - off * off
-      const half: f32 = left > 0 ? Math.sqrt(left) : 0
+    for (let j: i32 = 1; j < rows - 1; j++) {
+      const half: f32 = bezel.chord(j - amidY, 2, false)
 
-      this.near[j] = Math.max(1, Math.ceil(39.5 - half))
-      this.far[j] = Math.min(N, Math.floor(39.5 + half) + 1)
+      this.lefts[j] = Math.max(1, Math.ceil(amidX - half))
+      this.rights[j] = Math.min(N, Math.floor(amidX + half) + 1)
       for (let i: i32 = 1; i < N - 1; i++) {
         const at: i32 = j * N + i
-        const x: f32 = i - 40
-        const y: f32 = j - 40
+        const x: f32 = i - midX
+        const y: f32 = j - midY
         const middleX: f32 = x + 0.5
         const middleY: f32 = y + 0.5
-        const inside: f32 = r + 0.5 - Math.sqrt(middleX * middleX + middleY * middleY)
+        const inside: f32 = bezel.room(middleX, middleY, 0) + 0.5
 
-        this.faceX[at] = (64 * opening(r, x, middleY) + 0.5) | 0
-        this.faceY[at] = (64 * opening(r, y, middleX) + 0.5) | 0
+        this.faceX[at] = (64 * opening(bezel.chord(x, 0, true), middleY) + 0.5) | 0
+        this.faceY[at] = (64 * opening(bezel.chord(y, 0, false), middleX) + 0.5) | 0
         this.room[at] = (64 * clamp(inside, 0, 1) + 0.5) | 0
         if (this.room[at] > 33) {
           this.bottom[i] = j
@@ -449,7 +615,7 @@ export class Water {
     }
 
     for (let i: i32 = 0; i < N; i++) {
-      this.ramp[i] = Math.abs(i - 40) * 256
+      this.ramp[i] = Math.abs(i * 256 - (this.centerX >> 1))
     }
 
     for (let at: i32 = N + 1; at < cells - N - 1; at++) {
@@ -458,24 +624,33 @@ export class Water {
 
       // From the weighted mass to a density where 128 is a full cell. There are
       // 3.8 particles for each cell the water fills.
-      this.grid[shareAt + at] = filled > 64 ? ((2202010 + (filled >> 1)) / filled) | 0 : 32767
+      // No more than a lane of 16 bits holds, which a cell just past a quarter
+      // full would exceed.
+      this.grid[shareAt + at] = filled > 67 ? ((2202010 + (filled >> 1)) / filled) | 0 : 32767
     }
 
     this.carveRims(0)
     this.carveRims(1)
     for (let at: i32 = 0; at < cells; at++) {
       const row: i32 = (at / N) | 0
-      const x: f32 = at - row * N - 39.5
-      const y: f32 = row - 39.5
-      const far: f32 = Math.sqrt(x * x + y * y)
+      const x: f32 = at - row * N - amidX
+      const y: f32 = row - amidY
+      const deep: f32 = bezel.room(x, y, 0)
 
-      if (far > r - 0.6 && far < r + 2.4) {
-        const back: f32 = (r - 1.1) / far
-        const down: i32 = (y * back + 40) | 0
-        const across: i32 = (x * back + 40) | 0
+      if (deep < 0.6 && deep > -2.4) {
+        // The nearest place a little inside: towards the box the corners are
+        // drawn around.
+        const boxX: f32 = clamp(x, -bezel.coreX / 6, bezel.coreX / 6)
+        const boxY: f32 = clamp(y, -bezel.coreY / 6, bezel.coreY / 6)
+        const far: f32 = Math.sqrt((x - boxX) * (x - boxX) + (y - boxY) * (y - boxY))
+        const back: f32 = (bezel.corner / 6 - 1.1) / far
+        const down: i32 = (boxY + (y - boxY) * back + midY) | 0
+        const across: i32 = (boxX + (x - boxX) * back + midX) | 0
         const from: i32 = down * N + across
 
-        this.edge[this.edges++] = (at << 16) | from
+        if (this.edges < this.edge.length) {
+          this.edge[this.edges++] = (at << 16) | from
+        }
       }
     }
 
@@ -499,13 +674,15 @@ export class Water {
   // Sorts the cells of one colour into whole ones and those the glass cuts.
   carveRims(colour: i32) {
     const open = colour === 0 ? this.openRed : this.openBlack
+    const N: i32 = this.across
+    const rows: i32 = this.down
 
-    this.rimRows[colour * N] = this.allRims
-    this.shoreRows[colour * N] = this.shores
-    for (let j: i32 = 1; j < N; j++) {
-      this.rimRows[colour * N + j] = this.allRims
-      this.shoreRows[colour * N + j] = this.shores
-      if (j === N - 1) {
+    this.rimRows[colour * rows] = this.allRims
+    this.shoreRows[colour * rows] = this.shores
+    for (let j: i32 = 1; j < rows; j++) {
+      this.rimRows[colour * rows + j] = this.allRims
+      this.shoreRows[colour * rows + j] = this.shores
+      if (j === rows - 1) {
         break
       }
 
@@ -546,32 +723,35 @@ export class Water {
     const gap: f32 = 1 / Math.sqrt(perCell)
     // The water is calmer the deeper it is.
     const calm: f32 = Math.exp(-gap / 8.4)
-    const reach: f32 = (radius / 512) * (radius / 512)
+    const bezel = this.bezel
+    const N: i32 = this.across
+    const rows: i32 = this.down
+    const midX: f32 = this.centerX / 512
+    const midY: f32 = this.centerY / 512
     const top = new Float32Array(N + 1)
+    const calmAt: f32 = this.standing
 
     for (let i: i32 = 0; i <= N; i++) {
-      top[i] = 44.7 + 3.2 * (this.random() - 0.5)
-      this.surface[Math.min(N - 1, i)] = 44 << 9
+      top[i] = calmAt + 3.2 * (this.random() - 0.5)
+      this.surface[Math.min(N - 1, i)] = (calmAt | 0) << 9
     }
 
-    for (let x: f32 = 1 + gap / 2; x < 79; x += gap) {
+    for (let x: f32 = 1 + gap / 2; x < N - 1; x += gap) {
       const i: i32 = x | 0
       const f: f32 = x - i
       const level: f32 = top[i] + (top[i + 1] - top[i]) * f * f * (3 - 2 * f)
       let speed: f32 = 0.56 * k * Math.sqrt(calm)
 
-      for (let y: f32 = level + gap / 2; y < 79; y += gap, speed *= calm) {
+      for (let y: f32 = level + gap / 2; y < rows - 1; y += gap, speed *= calm) {
         const px: f32 = x + (this.random() - 0.5) * 0.22 * gap
         const py: f32 = y + (this.random() - 0.5) * 0.22 * gap
-        const ox: f32 = px - 40
-        const oy: f32 = py - 40
 
-        if (ox * ox + oy * oy > reach || this.count >= capacity) {
+        if (bezel.room(px - midX, py - midY, 0) < 0 || this.count >= capacity) {
           continue
         }
 
-        this.x[this.count] = ((px * 512) | 0) - center
-        this.y[this.count] = ((py * 512) | 0) - center
+        this.x[this.count] = ((px * 512) | 0) - this.centerX
+        this.y[this.count] = ((py * 512) | 0) - this.centerY
         this.u[this.count] = (speed * 512) | 0
         this.count++
       }
@@ -580,6 +760,7 @@ export class Water {
 
   // Punches the water down and outwards around a point of the 600-unit dial.
   strike(x: f32, y: f32, strength: f32) {
+    const N: i32 = this.across
     const cx: f32 = x / S + 1.1667
     let cy: f32 = y / S + 1.1667
     let best: f32 = 1e6
@@ -614,8 +795,8 @@ export class Water {
     const low: i32 = ((cy + 14) * 512) | 0
 
     for (let n: i32 = 0; n < this.count; n++) {
-      const px: i32 = this.x[n] + center
-      const py: i32 = this.y[n] + center
+      const px: i32 = this.x[n] + this.centerX
+      const py: i32 = this.y[n] + this.centerY
 
       if (px < left || px > right || py < high || py > low) {
         continue
@@ -667,6 +848,7 @@ export class Water {
   // is past the upper left one of them, in eighths of a cell, rounded. The grid
   // starts `left` and `up` of the middle.
   locate(n: i32, count: i32, left: i32, up: i32) {
+    const N: i32 = this.across
     const lanes = this.lanes
     const x = this.x
     const y = this.y
@@ -679,7 +861,9 @@ export class Water {
 
       lanes[alongOf + i] = across & 7
       lanes[downOf + i] = high & 7
-      lanes[cellOf + i] = ((high >> 3) * N + (across >> 3)) & inside
+      // The mask tells the compiler how large the factor can be, which it
+      // has to know to do this eight particles at a time.
+      lanes[cellOf + i] = ((high >> 3) * (N & 127) + (across >> 3)) & inside
     }
   }
 
@@ -709,6 +893,7 @@ export class Water {
 
   // Adds it there, weight and momentum at once.
   leave(count: i32) {
+    const N: i32 = this.across
     const { lanes, sums, words } = this
 
     for (let i: i32 = 0; i < count; i++) {
@@ -716,14 +901,15 @@ export class Water {
 
       sums[a] += words[640 + i]
       sums[a + 1] += words[896 + i]
-      sums[a + N] += words[1152 + i]
-      sums[a + N + 1] += words[1408 + i]
+      sums[a + (N & 127)] += words[1152 + i]
+      sums[a + (N & 127) + 1] += words[1408 + i]
     }
   }
 
   // Sums up one direction of the particles' velocities, from cell `row` on, and
   // their foam the second time.
   collect(speed: Int16Array, row: i32, left: i32, up: i32, foamy: boolean) {
+    const cells: i32 = this.cells
     const { count, sums } = this
 
     flood(sums, row, cells, 0)
@@ -742,6 +928,10 @@ export class Water {
   // Shares out the foam of a block over the cells. Most of the water carries
   // none worth showing.
   aerate(from: i32, count: i32) {
+    const N: i32 = this.across
+    // Half a cell before the middle of the sea, less the cell before the grid.
+    const left: i32 = this.centerX - 224
+    const up: i32 = this.centerY - 224
     const { air, foam, foamy, lanes, picked, x, y } = this
 
     for (let i: i32 = 0; i < count; i++) {
@@ -758,11 +948,11 @@ export class Water {
       }
 
       const n: i32 = (from + i) & inside
-      const across: i32 = (x[n] + 20256) >> 6
-      const down: i32 = (y[n] + 20256) >> 6
+      const across: i32 = (x[n] + left) >> 6
+      const down: i32 = (y[n] + up) >> 6
       const hr: i32 = across & 7
       const hs: i32 = down & 7
-      const c: i32 = ((down >> 3) * N + (across >> 3)) & inside
+      const c: i32 = ((down >> 3) * (N & 127) + (across >> 3)) & inside
       const much: i32 = foam[n]
       const low: i32 = much * hs
       const high: i32 = much * 8 - low
@@ -771,14 +961,15 @@ export class Water {
 
       air[c] += high * 8 - ahead
       air[c + 1] += ahead
-      air[c + N] += low * 8 - below
-      air[c + N + 1] += below
+      air[c + (N & 127)] += low * 8 - below
+      air[c + (N & 127) + 1] += below
       foamy[(down >> 3) & 127] = 1
     }
   }
 
   // Turns the sums into velocities and adds a force where there is water.
   average(face: Int16Array, base: Int16Array, force: i32, from: i32) {
+    const cells: i32 = this.cells
     const { chip, share } = this
     const keep: i32 = this.keep
 
@@ -796,6 +987,10 @@ export class Water {
 
   // The velocities at the faces, the water in each cell, and the foam.
   scatter() {
+    const N: i32 = this.across
+    const cells: i32 = this.cells
+    const last: i32 = this.last
+    const spareAt: i32 = this.spareAt
     const { air, chip, foamy, grid } = this
     // Nothing reads the rows above.
     const row: i32 = (this.top < 2 ? 0 : this.top - 2) * N
@@ -804,14 +999,20 @@ export class Water {
     const first: i32 = (this.top < 2 ? 1 : this.top - 1) * N
 
     // Only the rows that held foam need clearing.
-    for (let j: i32 = 0; j < N; j++) {
+    for (let j: i32 = 0; j < this.down; j++) {
       if (foamy[j] !== 0) {
         foamy[j] = 0
         flood(air, j * N, (j + 2) * N, 0)
       }
     }
 
-    this.collect(this.u, row, 20512, 20256, false)
+    // The faces across lie half a cell before the middles of the cells.
+    const beside: i32 = this.centerX + 32
+    const before: i32 = this.centerX - 224
+    const above: i32 = this.centerY + 32
+    const higher: i32 = this.centerY - 224
+
+    this.collect(this.u, row, beside, higher, false)
     this.average(this.faceU, this.baseU, this.forceU, first)
     this.shove()
     // The last cell has none beside it.
@@ -820,10 +1021,10 @@ export class Water {
       grid[i] = Math.max(0, Math.min(HIGH, chip[i * 2] + chip[i * 2 + 2]))
     }
 
-    this.collect(this.v, row, 20256, 20512, true)
+    this.collect(this.v, row, before, above, true)
     this.average(this.faceV, this.baseV, this.forceV, first)
     for (let i: i32 = first; i < last; i++) {
-      grid[i] = (grid[i] + chip[i * 2] + chip[i * 2 + 160]) >> 2
+      grid[i] = (grid[i] + chip[i * 2] + chip[i * 2 + 2 * N]) >> 2
     }
 
     for (let i: i32 = last; i < cells; i++) {
@@ -835,6 +1036,7 @@ export class Water {
 
   // What pushes the water in this step.
   force() {
+    const N: i32 = this.across
     const pace: f32 = this.pace
     const wander: f32 = this.sway.next(1.6 * pace, this)
     // The bowl sways about 25 times a minute by itself. Steady pushes close to
@@ -862,20 +1064,22 @@ export class Water {
     // A little less than a full cell, for the bowl to stand as high as it should.
     this.full = 248
     for (let i: i32 = 0; i < N; i++) {
-      this.wind[i] = i < 40 ? (force * 0.085 * left) | 0 : -((force * 0.085 * right) | 0)
+      this.wind[i] =
+        i * 512 < this.centerX ? (force * 0.085 * left) | 0 : -((force * 0.085 * right) | 0)
     }
   }
 
   // The bezel shoves the water near its surface, towards the middle.
   shove() {
+    const N: i32 = this.across
     const { chip, faceU, ramp, wind } = this
     const first: i32 = this.top < 2 ? 1 : this.top - 1
 
-    for (let j: i32 = first > 36 ? first : 36; j < 56; j++) {
+    const from: i32 = this.shoveTop
+
+    for (let j: i32 = first > from ? first : from; j < from + 20; j++) {
       const row: i32 = j * N
-      const off: f32 = j - 39.5
-      const chord: f32 = Math.sqrt(1508 - off * off)
-      const shore: i32 = (chord * 256) | 0
+      const shore: i32 = this.chords[j - from]
 
       for (let i: i32 = 0; i < N; i++) {
         const near: i32 = Math.max(0, Math.min(HIGH, 256 - (((shore - ramp[i]) * 9) >> 6)))
@@ -889,10 +1093,13 @@ export class Water {
 
   // Nothing passes the outermost faces.
   shut() {
+    const N: i32 = this.across
+    const cells: i32 = this.cells
+    const last: i32 = this.last
     const { faceU, faceV } = this
     const first: i32 = this.top < 2 ? 1 : this.top - 1
 
-    for (let j: i32 = first; j < N; j++) {
+    for (let j: i32 = first; j < this.down; j++) {
       faceU[j * N + 1] = 0
       faceU[j * N + N - 1] = 0
     }
@@ -906,6 +1113,9 @@ export class Water {
 
   // Evens out what flows into the cells and out of them.
   solve(sweeps: i32) {
+    const N: i32 = this.across
+    const windowSize: i32 = this.windowSize
+    const pressedAt: i32 = this.windowSize
     const first: i32 = this.top < 2 ? 1 : this.top - 1
 
     wipe(this.grid, this.empty, first * N, 0)
@@ -920,27 +1130,29 @@ export class Water {
     // Rows in hand: those that a pass still changes, and one above them.
     const rows: i32 = lag + 1 + band
 
-    for (let row: i32 = first; row <= N + lag; row += band) {
+    const all: i32 = this.down
+
+    for (let row: i32 = first; row <= all + lag; row += band) {
       const top: i32 = row - lag - 1
 
       this.top0 = top * N
-      this.fill0(rowAt(row, first), rowAt(row + band, first))
-      this.measure(rowAt(row - 1, first), rowAt(row + band - 1, first))
+      this.fill0(rowAt(row, first, all), rowAt(row + band, first, all))
+      this.measure(rowAt(row - 1, first, all), rowAt(row + band - 1, first, all))
       for (let n: i32 = 2; n <= lag; n++) {
-        const from: i32 = rowAt(row - n, first)
-        const to: i32 = rowAt(row + band - n, first)
+        const from: i32 = rowAt(row - n, first, all)
+        const to: i32 = rowAt(row + band - n, first, all)
 
         if (from < to && (n & 1) === 0) {
           this.sweep(this.press, this.pressed, this.wetRed, (from - top) * N, (to - top) * N)
           this.sweepRims(0, pressedAt, 0, from, to)
         } else if (from < to) {
           this.sweep(this.pressed, this.press, this.wetBlack, (from - top) * N, (to - top) * N)
-          this.sweepRims(pressedAt, 0, N, from, to)
+          this.sweepRims(pressedAt, 0, all, from, to)
         }
       }
 
-      this.release(rowAt(row - lag, first), rowAt(row + band - lag, first))
-      this.settle(rowAt(row - lag - 1, first), rowAt(row + band - lag - 1, first))
+      this.release(rowAt(row - lag, first, all), rowAt(row + band - lag, first, all))
+      this.settle(rowAt(row - lag - 1, first, all), rowAt(row + band - lag - 1, first, all))
       this.move(this.press, rows)
       this.move(this.pressed, rows)
       this.move(this.lack, rows)
@@ -951,6 +1163,7 @@ export class Water {
 
   // Makes room for the next band, a band at a time: no copy overlaps itself.
   move(array: Int16Array, rows: i32) {
+    const N: i32 = this.across
     const kept: i32 = (rows - band) * N
 
     for (let to: i32 = 0; to < kept; to += band * N) {
@@ -968,6 +1181,8 @@ export class Water {
   // Which cells of rows `from` to `to` hold water, and a first guess at the
   // pressure.
   fill0(from: i32, to: i32) {
+    const N: i32 = this.across
+
     if (from >= to) {
       return
     }
@@ -993,6 +1208,8 @@ export class Water {
 
   // What is out of balance in rows `from` to `to`. Crowded cells push outwards.
   measure(from: i32, to: i32) {
+    const N: i32 = this.across
+
     if (from >= to) {
       return
     }
@@ -1006,8 +1223,10 @@ export class Water {
     const start: i32 = from * N - top
     const end: i32 = to * N - top
 
-    for (let colour: i32 = 0; colour <= N; colour += N) {
-      const past: i32 = shoreRows[colour + Math.min(to, N - 1)]
+    const all: i32 = this.down
+
+    for (let colour: i32 = 0; colour <= all; colour += all) {
+      const past: i32 = shoreRows[colour + Math.min(to, all - 1)]
 
       for (let n: i32 = shoreRows[colour + from]; n < past; n++) {
         press[shore[n] - top] = 0
@@ -1038,16 +1257,19 @@ export class Water {
     }
 
     this.measureRims(from, to, 0)
-    this.measureRims(from, to, N)
+    this.measureRims(from, to, all)
   }
 
   // The same for the cells the glass cuts.
   measureRims(from: i32, to: i32, colour: i32) {
+    const N: i32 = this.across
+    const lackAt: i32 = 2 * this.windowSize
     const { chip, faceU, faceV, faceX, faceY, rims, room, wetRims } = this
     const mass = this.grid
     const crowd: i32 = this.crowd
     const full: i32 = this.full
-    const past: i32 = this.rimRows[colour + Math.min(to, N - 1)]
+    const lowest: i32 = this.down - 1
+    const past: i32 = this.rimRows[colour + Math.min(to, lowest)]
     const lack: i32 = lackAt - this.top0
 
     for (let n: i32 = this.rimRows[colour + from]; n < past; n++) {
@@ -1061,7 +1283,7 @@ export class Water {
         const flow: i32 =
           faceX[at + 1] * faceU[at + 1] -
           faceX[at] * faceU[at] +
-          faceY[at + N] * faceV[at + N] -
+          faceY[at + (N & 127)] * faceV[at + (N & 127)] -
           faceY[at] * faceV[at]
         const all: i32 = ((flow >> 6) - (over > 0 ? (over * crowd) >> 2 : 0)) >> fine
 
@@ -1072,6 +1294,7 @@ export class Water {
 
   // One colour gives way, and the other one is copied.
   sweep(old: Int16Array, now: Int16Array, wet: Int16Array, from: i32, end: i32) {
+    const N: i32 = this.across
     const lack = this.lack
 
     for (let i: i32 = from; i < end; i++) {
@@ -1091,8 +1314,11 @@ export class Water {
   // What lies beside a cell is of the other colour, which holds still. The
   // pressures there are at `old` in the chip, and the new ones go to `now`.
   sweepRims(old: i32, now: i32, colour: i32, from: i32, to: i32) {
+    const N: i32 = this.across
+    const lackAt: i32 = 2 * this.windowSize
     const { chip, rimRows, rims, wetRims } = this
-    const past: i32 = rimRows[colour + Math.min(to, N - 1)]
+    const lowest: i32 = this.down - 1
+    const past: i32 = rimRows[colour + Math.min(to, lowest)]
     const top: i32 = this.top0
     const above: i32 = old - top - N
     const place: i32 = now - top
@@ -1107,12 +1333,12 @@ export class Water {
 
       const at: i32 = rims[rim]
       const a: i32 = (above + at) & 16383
-      const here: i32 = chip[a + N]
+      const here: i32 = chip[a + (N & 127)]
       const off: i32 =
-        rims[rim + leftOf] * chip[a + 79] +
-        rims[rim + rightOf] * chip[a + 81] +
+        rims[rim + leftOf] * chip[a + (N & 127) - 1] +
+        rims[rim + rightOf] * chip[a + (N & 127) + 1] +
         rims[rim + aboveOf] * chip[a] +
-        rims[rim + belowOf] * chip[a + 160] -
+        rims[rim + belowOf] * chip[a + ((2 * N) & 254)] -
         rims[rim + openOf] * here +
         chip[(lack + at) & 16383] * 64
       const next: i32 = here + (((off >> 6) * rims[rim + easeOf]) >> 10)
@@ -1123,6 +1349,8 @@ export class Water {
 
   // The pressure moves the water through the faces that are open.
   release(from: i32, to: i32) {
+    const N: i32 = this.across
+
     if (from >= to) {
       return
     }
@@ -1149,6 +1377,10 @@ export class Water {
 
   // How fast the water in each cell moves.
   settle(from: i32, to: i32) {
+    const N: i32 = this.across
+    const driftX: i32 = this.driftX
+    const driftY: i32 = this.driftY
+
     if (from >= to) {
       return
     }
@@ -1164,6 +1396,7 @@ export class Water {
 
   // Finds the surface.
   skim() {
+    const N: i32 = this.across
     const mass = this.grid
     const surface = this.surface
     const calm: f32 = 1 - Math.exp(this.pace * -0.1278334)
@@ -1194,6 +1427,7 @@ export class Water {
 
   // What a particle at each face gains, both directions, for all to look up.
   gains() {
+    const cells: i32 = this.cells
     const { baseU, baseV, chip, faceU, faceV } = this
     const first: i32 = this.empty
 
@@ -1217,6 +1451,7 @@ export class Water {
 
   // Looks up what starts `at` around each particle.
   gather(count: i32, at: i32) {
+    const N: i32 = this.across
     const { chip, lanes } = this
 
     for (let i: i32 = 0; i < count; i++) {
@@ -1224,8 +1459,8 @@ export class Water {
 
       lanes[corners + i * 2] = chip[a]
       lanes[corners + i * 2 + 1] = chip[a + 1]
-      lanes[corners + 512 + i * 2] = chip[a + N]
-      lanes[corners + 512 + i * 2 + 1] = chip[a + N + 1]
+      lanes[corners + 512 + i * 2] = chip[a + (N & 127)]
+      lanes[corners + 512 + i * 2 + 1] = chip[a + (N & 127) + 1]
     }
   }
 
@@ -1261,9 +1496,13 @@ export class Water {
   // How deep each particle is, and how fast its foam goes down there.
   fade(n: i32, count: i32, fading: i32) {
     const { foam, lanes, skin, x, y } = this
+    const middle: i32 = this.centerX
 
     for (let i: i32 = 0; i < count; i++) {
-      const deep: i32 = Math.max(LOW, Math.min(HIGH, y[n + i] - skin[((x[n + i] >> 9) + 40) & 127]))
+      const deep: i32 = Math.max(
+        LOW,
+        Math.min(HIGH, y[n + i] - skin[((x[n + i] + middle) >> 9) & 127]),
+      )
       const rate: i32 = Math.max(0, Math.min(77, ((deep - 331) * 17) >> 9)) + 29
       const much: i32 = foam[n + i] & 1023
 
@@ -1276,9 +1515,16 @@ export class Water {
   // The water close to the surface takes in air, and the numerals, which stand
   // in it, throw it upwards.
   splash(n: i32, d: i32) {
+    const N: i32 = this.across
     const wall = this.wall
-    const px: i32 = this.x[n] + center
-    const py: i32 = this.y[n] + center
+    const centerX: i32 = this.centerX
+    const centerY: i32 = this.centerY
+    const wallTop: i32 = this.wallTop
+    const wallRows: i32 = this.wallRows
+    const sx: i32 = this.x[n]
+    const sy: i32 = this.y[n]
+    const px: i32 = sx + centerX
+    const py: i32 = sy + centerY
     let du: i32 = this.u[n]
     let dv: i32 = this.v[n]
     let foam: i32 = this.foam[n]
@@ -1293,9 +1539,9 @@ export class Water {
       foam = made > foam ? made : foam
     }
 
-    const line: i32 = (((py - 683) * 3) >> 9) - this.wallTop
+    const line: i32 = (((py - 683) * 3) >> 9) - wallTop
 
-    if (line >= 0 && line < this.wallRows) {
+    if (line >= 0 && line < wallRows) {
       const c: i32 = line * 256 + (((px - 683) * 3) >> 9)
 
       if (wall[c] > 128) {
@@ -1356,23 +1602,40 @@ export class Water {
       lanes[highOf + i] = Math.min(lanes[highOf + i], y[n + i])
     }
 
+    const { brink, coreX, coreY } = this
+
     for (let i: i32 = 0; i < count; i++) {
-      const ox: i32 = x[n + i] >> 2
-      const oy: i32 = y[n + i] >> 2
+      const px: i32 = x[n + i]
+      const py: i32 = y[n + i]
+      // From the box that the corners are drawn around.
+      const ox: i32 = (px - Math.max(-coreX, Math.min(coreX, px))) >> 2
+      const oy: i32 = (py - Math.max(-coreY, Math.min(coreY, py))) >> 2
       const near: i32 = lanes[depthOf + i] < 1325 ? 1 : 0
 
-      // What the quarters leave out is up to 11 here.
-      lanes[markOf + i] = Math.min(HIGH, (ox * ox + oy * oy) >> 10) > 24113 ? 1 : near
+      lanes[markOf + i] = Math.min(HIGH, (ox * ox + oy * oy) >> 10) > brink ? 1 : near
     }
   }
 
   // Takes away the outward momentum only, so water runs along the glass.
   turn(n: i32, d: i32) {
-    const px: i32 = this.x[n]
-    const py: i32 = this.y[n]
+    const coreX: i32 = this.coreX
+    const coreY: i32 = this.coreY
+    const westX: i32 = -coreX
+    const northY: i32 = -coreY
+    const radius: i32 = this.radius
+    const reach: i32 = radius * radius
+    const perRadius: f32 = this.perRadius
+    const sx: i32 = this.x[n]
+    const sy: i32 = this.y[n]
+    // The nearest place in the box that the corners are drawn around: the glass
+    // is one radius from there.
+    const boxX: i32 = sx < westX ? westX : sx > coreX ? coreX : sx
+    const boxY: i32 = sy < northY ? northY : sy > coreY ? coreY : sy
+    const px: i32 = sx - boxX
+    const py: i32 = sy - boxY
     const squared: i32 = px * px + py * py
 
-    if (squared <= radius * radius) {
+    if (squared <= reach) {
       return
     }
 
@@ -1383,7 +1646,7 @@ export class Water {
     // It is never far past the glass, so two steps of Newton's method find one
     // over the length, starting from the radius.
     const wide: f32 = squared
-    const guess: f32 = wide * perRadius * 0.5 + radius * 0.5
+    const guess: f32 = (wide * perRadius + radius) * 0.5
     const rough: f32 = perRadius * (2 - guess * perRadius)
     const off: f32 = wide * rough * rough
     const each: f32 = rough * (1.5 - off * 0.5)
@@ -1395,8 +1658,8 @@ export class Water {
     const over: f32 = 0.32 * (far - radius)
     const inset: f32 = radius - (over > 307 ? 307 : over)
 
-    this.x[n] = (nx * inset) | 0
-    this.y[n] = (ny * inset) | 0
+    this.x[n] = (nx * inset + boxX) | 0
+    this.y[n] = (ny * inset + boxY) | 0
     this.u[n] = (du - 1.22 * outward * nx) | 0
     this.v[n] = (dv - 1.22 * outward * ny) | 0
     if (d < 1657) {
@@ -1407,6 +1670,8 @@ export class Water {
   }
 
   advect() {
+    const N: i32 = this.across
+    const cells: i32 = this.cells
     const { flying, lanes, picked, skin, surface, x, y } = this
     const mass = this.grid
     const count = this.count
@@ -1417,18 +1682,26 @@ export class Water {
     let flights: i32 = 0
     let top: i32 = HIGH
 
+    // The faces across lie half a cell before the middles of the cells.
+    const centerX: i32 = this.centerX
+    const centerY: i32 = this.centerY
+    const beside: i32 = centerX + 32
+    const before: i32 = centerX - 224
+    const above: i32 = centerY + 32
+    const higher: i32 = centerY - 224
+
     this.gains()
     wipe(lanes, highOf, highOf + block, HIGH)
     for (let i: i32 = 0; i < N; i++) {
-      skin[i] = surface[i] - center
+      skin[i] = surface[i] - centerY
     }
 
     for (let n: i32 = 0; n < count; n += block) {
       const some: i32 = count - n < block ? count - n : block
       const pairs: i32 = (some + 1) >> 1
 
-      this.quicken(this.u, 0, n, some, 20512, 20256)
-      this.quicken(this.v, cells, n, some, 20256, 20512)
+      this.quicken(this.u, 0, n, some, beside, higher)
+      this.quicken(this.v, cells, n, some, before, above)
       this.fade(n, some, fading)
       let marked: i32 = this.pick(pairs)
 
@@ -1457,13 +1730,13 @@ export class Water {
         if (d < 1325) {
           const px: i32 = x[n + i]
           const py: i32 = y[n + i]
-          const column: i32 = (px >> 9) + 40
+          const column: i32 = (px + centerX) >> 9
 
           if (
             d < 1100 &&
             flights < 256 &&
             py < skin[column & 127] &&
-            mass[((py >> 9) * N + 3200 + column) & inside] < 93
+            mass[(((py + centerY) >> 9) * N + column) & inside] < 93
           ) {
             flying[flights++] = n + i
           }
@@ -1476,7 +1749,7 @@ export class Water {
     }
 
     this.flights = flights
-    top = (top + center) >> 9
+    top = (top + this.centerY) >> 9
     this.top = top < 3 ? 2 : top - 1
   }
 
@@ -1514,6 +1787,11 @@ export class Water {
   }
 
   densities() {
+    const N: i32 = this.across
+    const cells: i32 = this.cells
+    const last: i32 = this.last
+    const densityAt: i32 = this.densityAt
+    const shareAt: i32 = this.shareAt
     const { chip, grid, hollow } = this
     const from: i32 = this.top * N
     // How far down the open air may have come since the last step, and by how
@@ -1552,6 +1830,8 @@ export class Water {
 
   // Distance to the open air, 16 to a cell.
   distances() {
+    const N: i32 = this.across
+    const last: i32 = this.last
     const grid = this.grid
     const from: i32 = this.top * N
     const beside = this.chip
@@ -1571,19 +1851,19 @@ export class Water {
       const above: i32 = Math.min(HIGH, grid[depthAt + i - N] + 16)
       const across: i32 = Math.min(
         HIGH,
-        Math.min(grid[depthAt + i - 81], grid[depthAt + i - 79]) + 23,
+        Math.min(grid[depthAt + i - N - 1], grid[depthAt + i - N + 1]) + 23,
       )
 
       grid[depthAt + i] = Math.min(Math.min(beside[i], above), across)
     }
 
-    for (let j: i32 = N - 3; j >= this.top; j--) {
+    for (let j: i32 = this.down - 3; j >= this.top; j--) {
       const row: i32 = depthAt + j * N
       const end: i32 = row + N
 
       for (let i: i32 = row; i < end; i++) {
         const below: i32 = Math.min(HIGH, grid[i + N] + 16)
-        const across: i32 = Math.min(HIGH, Math.min(grid[i + 81], grid[i + 79]) + 23)
+        const across: i32 = Math.min(HIGH, Math.min(grid[i + N + 1], grid[i + N - 1]) + 23)
 
         grid[i] = Math.min(Math.min(grid[i], below), across)
       }
@@ -1593,6 +1873,9 @@ export class Water {
   // Sets the depth to 0 in the air and to 1600 in the water. Only air connected
   // to the sky counts: a narrow pocket under a breaking crest lets no light in.
   findAir() {
+    const N: i32 = this.across
+    const cells: i32 = this.cells
+    const last: i32 = this.last
     const { closed, grid } = this
     const airy = this.chip
     const top: i32 = this.top
@@ -1602,13 +1885,15 @@ export class Water {
     wipe(grid, depthAt + top * N, depthAt + cells, 1600)
     closed.fill(0)
     // Down to where there is only water, but not just that of a crest.
-    for (let j: i32 = top; j < N - 1 && (found !== 0 || j <= N >> 1); j++) {
+    const rows: i32 = this.down
+
+    for (let j: i32 = top; j < rows - 1 && (found !== 0 || j <= rows >> 1); j++) {
       found = this.open(j, -N)
       closed[j] = found >> 1
     }
 
     // Air under an overhang is reached from below.
-    for (let j: i32 = N - 2; j >= top; j--) {
+    for (let j: i32 = rows - 2; j >= top; j--) {
       if (closed[j] !== 0) {
         this.open(j, N)
       }
@@ -1624,10 +1909,11 @@ export class Water {
   // `by` away leads to, and what lies beside that. Returns 1 for any, and 2 more
   // if some stays shut.
   open(j: i32, by: i32): i32 {
+    const N: i32 = this.across
     const grid = this.grid
     const airy = this.chip
-    const from: i32 = j * N + this.near[j]
-    const to: i32 = j * N + this.far[j]
+    const from: i32 = j * N + this.lefts[j]
+    const to: i32 = j * N + this.rights[j]
     let left: i32 = 1
     let across: i32 = 0
     let found: i32 = 0
@@ -1670,6 +1956,11 @@ export class Water {
   }
 
   fields(frame: Int32Array, bytes: Uint8Array) {
+    const N: i32 = this.across
+    const cells: i32 = this.cells
+    const last: i32 = this.last
+    const driftX: i32 = this.driftX
+    const driftY: i32 = this.driftY
     const memory = this.memory
     const top: i32 = this.top
     const ticks: i32 = (this.pace * 256) | 0
@@ -1693,32 +1984,46 @@ export class Water {
       flood(frame, at + (top - 2) * (N >> 2), at + top * (N >> 2), 0)
     }
 
-    flood(frame, (plane(lightPlane) >> 2) + (top - 2) * 60, (plane(lightPlane) >> 2) + top * 60, 0)
+    const lit: i32 = this.layout.plane(lightPlane) >> 2
+    const shaft: i32 = this.shaft >> 2
+
+    flood(frame, lit + (top - 2) * shaft, lit + top * shaft, 0)
     this.measureGas(top)
     let edge: i32 = 0
 
     // A few rows at a time, so that what they hand on stays in the cache.
-    for (let row: i32 = top; row < N - 1; row += band) {
+    const lowest: i32 = this.down - 1
+
+    for (let row: i32 = top; row < lowest; row += band) {
       const from: i32 = row * N
       const count: i32 = Math.min(band * N, last - from)
 
-      this.shift(bytes, plane(5), 1, driftX, driftY, from, count, leanX, shearX)
-      this.shift(bytes, plane(7), N, driftY, driftX, from, count, leanY, shearY)
+      this.shift(bytes, this.layout.plane(5), 1, driftX, driftY, from, count, leanX, shearX)
+      this.shift(bytes, this.layout.plane(7), N, driftY, driftX, from, count, leanY, shearY)
       this.churn(bytes, from, count)
       for (let n: i32 = 0; n < 4; n++) {
         const along: i32 = (n & 1) === 0 ? driftX : driftY
 
-        this.follow(bytes, n * cells + from, along + from, plane(n + 1) + from, -pull, odds, count)
+        this.follow(
+          bytes,
+          n * cells + from,
+          along + from,
+          this.layout.plane(n + 1) + from,
+          -pull,
+          odds,
+          count,
+        )
       }
 
       // A cell at the rim takes after one up to four rows further down.
-      edge = this.carry(bytes, edge, row + band < N - 1 ? from + band * N : cells)
+      edge = this.carry(bytes, edge, row + band < lowest ? from + band * N : cells)
     }
   }
 
   // Two overlapping records of where the water came from. Each is wiped
   // while the other one shows, so the pattern stretches but never resets.
   turnOver() {
+    const cells: i32 = this.cells
     const before: f32 = this.cycle
 
     this.cycle += this.pace
@@ -1733,6 +2038,7 @@ export class Water {
   }
 
   restart(from: i32) {
+    const cells: i32 = this.cells
     const tracks = this.tracks
 
     for (let i: i32 = from; i < from + cells * 2; i++) {
@@ -1741,9 +2047,12 @@ export class Water {
   }
 
   measureGas(top: i32) {
+    const N: i32 = this.across
     const { air, foamy, gas, gassy, grid } = this
 
-    for (let j: i32 = top; j < N - 1; j++) {
+    const lowest: i32 = this.down - 1
+
+    for (let j: i32 = top; j < lowest; j++) {
       const row: i32 = j * N
 
       if (foamy[j] !== 0 || foamy[j - 1] !== 0) {
@@ -1812,11 +2121,12 @@ export class Water {
   // Gas, density, how churned the water is, how deep, and how fast it wears the
   // patterns down.
   churn(bytes: Uint8Array, from: i32, count: i32) {
+    const densityAt: i32 = this.densityAt
     const { gas, grid, lanes, memory } = this
-    const gasses: i32 = plane(0) + from
-    const densities: i32 = plane(6) + from
-    const churned: i32 = plane(8) + from
-    const depths: i32 = plane(9) + from
+    const gasses: i32 = this.layout.plane(0) + from
+    const densities: i32 = this.layout.plane(6) + from
+    const churned: i32 = this.layout.plane(8) + from
+    const depths: i32 = this.layout.plane(9) + from
     const dense: i32 = densityAt + from
     const below: i32 = depthAt + from
 
@@ -1866,8 +2176,10 @@ export class Water {
   // Carries the water out to the glass, where cells are partly outside it, from
   // the pair `n` on as far as both cells are known. Returns the first one left.
   carry(bytes: Uint8Array, n: i32, known: i32): i32 {
+    const N: i32 = this.across
+    const cells: i32 = this.cells
     const edge = this.edge
-    const start: i32 = plane(0)
+    const start: i32 = this.layout.plane(0)
     const first: i32 = this.top * N
 
     while (n < this.edges) {
@@ -1894,6 +2206,8 @@ export class Water {
   // Sunlight runs straight below the surface. Neighbouring rays that converge
   // brighten the water below a crest.
   light(bytes: Uint8Array) {
+    const N: i32 = this.across
+    const shaftWidth: i32 = this.shaft
     const { chip, kernel, leans, slots, surface } = this
     const top: i32 = this.top
     // Half of the rows each step.
@@ -1901,7 +2215,9 @@ export class Water {
     const fade: f32 = Math.exp(this.pace * -0.3566749)
     const left: i32 = (fade * 256) | 0
 
-    wipe(chip, (top >> 1) * shaftWidth, (N >> 1) * shaftWidth, 0)
+    const rows: i32 = this.down
+
+    wipe(chip, (top >> 1) * shaftWidth, (rows >> 1) * shaftWidth, 0)
 
     for (let i: i32 = 2; i < N - 3; i++) {
       const a: i32 = surface[i - 1]
@@ -1934,8 +2250,8 @@ export class Water {
 
         let start: i32 = (row >> 1) * shaftWidth
 
-        for (; row < N; row += 2) {
-          if (x < 768 || x > 60160) {
+        for (; row < rows; row += 2) {
+          if (x < 768 || x > this.shaftEnd) {
             break
           }
 
@@ -1953,7 +2269,7 @@ export class Water {
       }
     }
 
-    for (let j: i32 = top; j < N; j++) {
+    for (let j: i32 = top; j < rows; j++) {
       if ((j & 1) === phase) {
         this.renew(j)
       }
@@ -1964,6 +2280,7 @@ export class Water {
 
   // Keeps the light that fell on row j this time, 249 at the most.
   renew(j: i32) {
+    const shaftWidth: i32 = this.shaft
     const { chip, rays } = this
     const from: i32 = (j >> 1) * shaftWidth
     const to: i32 = j * shaftWidth
@@ -1976,8 +2293,11 @@ export class Water {
   // Lets the light fade over a few steps, and works out how much of it comes past
   // the numerals and down to each depth.
   linger(bytes: Uint8Array, j: i32, left: i32, fresh: i32) {
+    const N: i32 = this.across
+    const shaftWidth: i32 = this.shaft
+    const shaftsAt: i32 = this.shaftsAt
     const { beam, lanes, rays, sun } = this
-    const depths: i32 = plane(9) + j * N
+    const depths: i32 = this.layout.plane(9) + j * N
 
     for (let i: i32 = 0; i < N; i++) {
       const d: i32 = bytes[depths + i]
@@ -1986,7 +2306,7 @@ export class Water {
     }
 
     for (let from: i32 = j * shaftWidth; from < (j + 1) * shaftWidth; from += N) {
-      const to: i32 = plane(lightPlane) + from
+      const to: i32 = this.layout.plane(lightPlane) + from
 
       for (let i: i32 = 0; i < N; i++) {
         const now: i32 = rays[from + i]
@@ -2002,6 +2322,8 @@ export class Water {
 
   // The continuous body of water under the keel, ignoring airborne spray.
   level(x: f32): f32 {
+    const N: i32 = this.across
+    const densityAt: i32 = this.densityAt
     const gx: f32 = x / S + 0.6667
     const i: i32 = gx | 0
     const f: f32 = gx - i
@@ -2032,12 +2354,16 @@ export class Water {
   }
 
   sail() {
+    const N: i32 = this.across
+    const driftX: i32 = this.driftX
     const l: f32 = this.level(this.boatX - 23)
     const r: f32 = this.level(this.boatX + 23)
     const middle: f32 = this.level(this.boatX)
     const dip: f32 = clamp(((l + r) * 0.5 - middle) * 0.33, 0, 6)
     const waterline: f32 = (l + 2 * middle + r) * 0.25 - 3.5 - dip
-    const row: i32 = clamp(waterline / S + 1.3, 0, N - 2) | 0
+    const rows: i32 = this.down
+    const lowest: i32 = rows - 2
+    const row: i32 = clamp(waterline / S + 1.3, 0, lowest) | 0
     const column: i32 = (this.boatX / S + 0.6667) | 0
     const current: f32 = this.grid[driftX + row * N + column] / (4096 * k)
 
@@ -2048,12 +2374,13 @@ export class Water {
     // The springs are too stiff for more than a tick at a time.
     const parts: i32 = this.pace > 2 ? 3 : this.pace > 1 ? 2 : 1
     const part: f32 = this.pace / parts
+    const { home, port, starboard } = this
     const float: f32 = Math.exp(part * -0.6733446)
     const steady: f32 = Math.exp(part * -0.5276327)
 
     for (let n: i32 = 0; n < parts; n++) {
-      this.boatVx += part * (0.06 * (current * 2.15 - this.boatVx) + 0.0016 * (330 - this.boatX))
-      this.boatX = clamp(this.boatX + part * this.boatVx, 95, 505)
+      this.boatVx += part * (0.06 * (current * 2.15 - this.boatVx) + 0.0016 * (home - this.boatX))
+      this.boatX = clamp(this.boatX + part * this.boatVx, port, starboard)
       this.boatVy = float * this.boatVy + 0.285 * part * (waterline - this.boatY)
       this.boatY += part * this.boatVy
       this.spin = steady * this.spin + 0.095 * part * (lean - this.roll)
@@ -2064,14 +2391,15 @@ export class Water {
   // Airborne particles: y << 18 | x << 4 | size, positions in 1/16 pixel.
   // Each is a parcel of water, so it is drawn as three drops flying together.
   spray(frame: Int32Array) {
+    const N: i32 = this.across
     const mass = this.grid
     const flying = this.flying
     let drops: i32 = 0
 
     for (let f: i32 = 0; f < this.flights && drops < maxDrops - 3; f++) {
       const n: i32 = flying[f]
-      const x: i32 = this.x[n] + center
-      const y: i32 = this.y[n] + center
+      const x: i32 = this.x[n] + this.centerX
+      const y: i32 = this.y[n] + this.centerY
       const px: i32 = ((x - 597) * 3) >> 4
       const py: i32 = ((y - 597) * 3) >> 4
       const mix: i32 = Math.imul(n, 40503)
@@ -2083,7 +2411,8 @@ export class Water {
         const cell: i32 = ((y + ((dy * 341) >> 6)) >> 9) * N + ((x + ((dx * 341) >> 6)) >> 9)
 
         if (py + dy >= 0 && px + dx >= 0 && mass[cell & inside] < 93) {
-          frame[dropsAt + drops++] = ((py + dy) << 18) | ((px + dx) << 4) | ((n + part * 5) % 13)
+          frame[this.layout.dropsAt + drops++] =
+            ((py + dy) << 18) | ((px + dx) << 4) | ((n + part * 5) % 13)
         }
       }
     }
@@ -2093,9 +2422,15 @@ export class Water {
 
   // Small pockets of air dragged down by a breaking crest, rising again.
   bubbles(frame: Int32Array) {
+    const N: i32 = this.across
+    const driftX: i32 = this.driftX
+    const driftY: i32 = this.driftY
     const grid = this.grid
-    const at = (x: f32, y: f32): i32 => (y | 0) * N + (x | 0)
-    const reach: f32 = (radius / 512) * (radius / 512)
+    const { pearlBoxX, pearlBoxY, pearlReach } = this
+    const centerX: i32 = this.centerX
+    const centerY: i32 = this.centerY
+    const midX: f32 = centerX * (1 / 512)
+    const midY: f32 = centerY * (1 / 512)
     // The processor has no double precision, which a bare fraction asks for.
     const perCell: f32 = 1 / 512
     const along: f32 = 0.8 / 4096
@@ -2117,9 +2452,11 @@ export class Water {
           continue
         }
 
-        const x: f32 = (this.x[n] + center) * perCell
-        const y: f32 = (this.y[n] + center) * perCell
-        const d: i32 = grid[depthAt + at(x, y)]
+        const px: i32 = this.x[n] + centerX
+        const py: i32 = this.y[n] + centerY
+        const x: f32 = px * perCell
+        const y: f32 = py * perCell
+        const d: i32 = grid[depthAt + cellAt(x, y, N)]
 
         if (d > 10 && d < 62) {
           const p = this.pearls++
@@ -2133,7 +2470,7 @@ export class Water {
     }
 
     for (let p: i32 = this.pearls - 1; p >= 0; p--) {
-      const cell: i32 = at(this.pearlX[p], this.pearlY[p])
+      const cell: i32 = cellAt(this.pearlX[p], this.pearlY[p], N)
       const u: f32 = grid[driftX + cell] * along
       const v: f32 = grid[driftY + cell] * along
       const x: f32 = this.pearlX[p] + u * pace
@@ -2142,10 +2479,15 @@ export class Water {
       this.pearlX[p] = x
       this.pearlY[p] = y
       this.pearlAge[p] += pace
-      const ox: f32 = x - 40
-      const oy: f32 = y - 40
+      // How far past the box that the corners of the glass are drawn around.
+      const ox: f32 = Math.max(0, Math.abs(x - midX) - pearlBoxX)
+      const oy: f32 = Math.max(0, Math.abs(y - midY) - pearlBoxY)
 
-      if (this.pearlAge[p] > 60 || ox * ox + oy * oy > reach || grid[depthAt + at(x, y)] < 7) {
+      if (
+        this.pearlAge[p] > 60 ||
+        ox * ox + oy * oy > pearlReach ||
+        grid[depthAt + cellAt(x, y, N)] < 7
+      ) {
         const last: i32 = --this.pearls
 
         this.pearlX[p] = this.pearlX[last]
@@ -2165,9 +2507,31 @@ export class Water {
       const x: i32 = clamp((this.pearlX[p] - edge) * 96, 0, 8191) | 0
       const y: i32 = clamp((this.pearlY[p] - edge) * 96, 0, 8191) | 0
 
-      frame[pearlsAt + p] = (y << 18) | (x << 5) | alpha
+      frame[this.layout.pearlsAt + p] = (y << 18) | (x << 5) | alpha
     }
   }
+}
+
+// The row of cells that the calm sea stands at: a little below the middle, as
+// far as the glass is tall. There are particles for as much water as the first
+// glass holds, so a wider sea stands lower.
+export function calmRow(bezel: Bezel): f32 {
+  const middle: f32 = Math.round(((bezel.midY + margin) * 512) / cell) / 512
+  let level: f32 = middle + 4.7 * (bezel.first ? 1 : bezel.halfY / 233)
+  let wet: f32 = 0
+
+  for (let j: i32 = bezel.cellsY - 2; j > (level | 0) && !bezel.first; j--) {
+    const row: f32 = 2 * bezel.chord(j + 0.5 - middle, 0, false)
+
+    if (wet + row > 1985) {
+      level = j + 1 > level ? j + 1 : level
+      break
+    }
+
+    wet += row
+  }
+
+  return level
 }
 
 // The light from above that is left at a depth of so many units, of 776.
@@ -2177,14 +2541,9 @@ export function beamAt(depth: number): i32 {
   return Math.round(776 * through * Math.max(0, 1 - depth / 315))
 }
 
-// Where a plane of the frame starts, in bytes.
-export function plane(n: i32): i32 {
-  return cellsAt * 4 + n * cells
-}
-
-function opening(r: f32, x: f32, y: f32): f32 {
-  const left: f32 = r * r - x * x
-  const chord: f32 = left > 0 ? Math.sqrt(left) : 0
+// How much of a face a cell long is open, between `chord` either way of the
+// middle, when its own middle is `y` from there.
+function opening(chord: f32, y: f32): f32 {
   const high: f32 = y + 0.5 < chord ? y + 0.5 : chord
   const low: f32 = y - 0.5 > -chord ? y - 0.5 : -chord
 

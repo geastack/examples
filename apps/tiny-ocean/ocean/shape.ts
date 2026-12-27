@@ -144,36 +144,36 @@ export class Stencil {
   // The rows touched since the last clear, and the cells touched in each.
   y0: i32 = 0
   y1: i32 = 0
-  near: Int32Array
-  far: Int32Array
+  lefts: Int32Array
+  rights: Int32Array
 
   constructor(width: i32, height: i32) {
     this.width = width
     this.height = height
     this.sums = new Float32Array(room((width + 2) * height))
     this.bits = new Int32Array(this.sums.buffer)
-    this.near = new Int32Array(room(height))
-    this.far = new Int32Array(room(height))
-    this.near.fill(width + 2)
+    this.lefts = new Int32Array(room(height))
+    this.rights = new Int32Array(room(height))
+    this.lefts.fill(width + 2)
     this.y0 = height
   }
 
   clear() {
     const sums = this.bits
-    const near = this.near
-    const far = this.far
+    const lefts = this.lefts
+    const rights = this.rights
     const stride: i32 = this.width + 2
 
     for (let y: i32 = this.y0; y < this.y1; y++) {
       const row: i32 = y * stride
-      const end: i32 = row + far[y]
+      const end: i32 = row + rights[y]
 
-      for (let at: i32 = row + near[y]; at < end; at++) {
+      for (let at: i32 = row + lefts[y]; at < end; at++) {
         sums[at] = 0
       }
 
-      near[y] = stride
-      far[y] = 0
+      lefts[y] = stride
+      rights[y] = 0
     }
 
     this.y0 = this.height
@@ -233,8 +233,8 @@ export class Stencil {
 
     const last: i32 = Math.min(this.height, Math.ceil(low))
     const sums = this.sums
-    const near = this.near
-    const far = this.far
+    const lefts = this.lefts
+    const rights = this.rights
     const stride: i32 = this.width + 2
 
     this.y0 = y < this.y0 ? y : this.y0
@@ -258,8 +258,8 @@ export class Stencil {
       const stop: i32 = r | 0
       const lf: f32 = l - first
 
-      near[y] = first < near[y] ? first : near[y]
-      far[y] = stop + 2 > far[y] ? stop + 2 : far[y]
+      lefts[y] = first < lefts[y] ? first : lefts[y]
+      rights[y] = stop + 2 > rights[y] ? stop + 2 : rights[y]
       if (stop === first) {
         const inside: f32 = signed * (lf + (r - l) * 0.5)
 

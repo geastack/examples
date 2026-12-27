@@ -4,6 +4,7 @@
 //
 //   node scripts/water-asm.mjs [--steps=133] [--pace=2] [--only=scatter]
 //     [--annotate=ocean_faces] [--profile] [--knob=<serial number>]
+//     [--display=410x502:70]
 //
 // With the serial number of its debugger, a connected DesKnob runs them instead.
 import { readFileSync } from 'node:fs'
@@ -26,14 +27,18 @@ module.registerHooks({
 })
 
 const { Scene } = await import('./scene.mjs')
-const { dropsAt, pearlsAt } = await import('../ocean/water.ts')
+const { Bezel } = await import('../ocean/bezel.ts')
 const option = (name) =>
   process.argv.find((text) => text.startsWith(`--${name}=`))?.slice(name.length + 3)
 const pace = Number(option('pace') ?? 2)
 const steps = Number(option('steps') ?? 133)
 const tilt = Number(option('tilt') ?? 1)
-const scene = new Scene('1548', 'TUE, DEC 22', 24, pace)
+// A display's width and height, then the radius of its corners or -1 if round.
+const bezel = new Bezel(...(option('display') ?? '466x466:-1').split(/[x:]/).map(Number))
+const scene = new Scene('1548', 'TUE, DEC 22', 24, pace, bezel)
 const { water } = scene
+const { across, cells, down } = water
+const { dropsAt, pearlsAt } = water.layout
 
 for (let n = 0; n < steps; n++) {
   if (n === steps - 10) {
@@ -55,6 +60,8 @@ for (const [, name, at] of header.matchAll(/^#define O_(\w+) (\d+)$/gm)) {
 }
 
 const words = offsets.get('words')
+// The numbers that are fractions.
+const fractions = ['perRadius', 'pearlBoxX', 'pearlBoxY', 'pearlReach']
 // Node carries the bubbles along in double precision: a place is then a little
 // off, and may be a 96th of a cell further in the picture.
 const alike = (field, i, a, b) =>
@@ -137,6 +144,8 @@ async function check(name, source, passes, numbers, reference, changed) {
     if (ArrayBuffer.isView(value)) {
       places.set(field, place(value))
       machine.view.setInt32(call + at, address(places.get(field)), true)
+    } else if (fractions.includes(field)) {
+      machine.view.setFloat32(call + at, value, true)
     } else if (typeof value === 'number' && field !== 'words') {
       machine.view.setInt32(call + at, value, true)
     }
@@ -210,14 +219,16 @@ async function check(name, source, passes, numbers, reference, changed) {
     const array = field === 'frame' ? frame : water[field]
     const found = new array.constructor(memory.buffer, places.get(field), array.length)
     let wrong = 0
+    // --all lists every value that differs rather than the first five.
+    const shown = process.argv.includes('--all') ? Infinity : 5
 
     for (let i = from; i < Math.min(to, array.length); i++) {
       values++
       if (!alike(field, i, found[i], array[i])) {
         differ++
-        if (wrong++ < 5) {
+        if (wrong++ < shown) {
           console.log(
-            `  ${field}[${i}] (row ${Math.floor((i - from) / 80)}, ${(i - from) % 80}): ${found[i]} for ${array[i]}`,
+            `  ${field}[${i}] (row ${Math.floor(i / across)}, ${i % across}): ${found[i]} for ${array[i]}`,
           )
         }
       }
@@ -254,7 +265,7 @@ async function check(name, source, passes, numbers, reference, changed) {
 const only = option('only')
 const wanted = (name) => !only || only.split(',').includes(name)
 // The step as water.ts takes it, up to the pass in question.
-const first = () => Math.max(1, water.top - 1) * 80
+const first = () => Math.max(1, water.top - 1) * across
 
 water.tick++
 water.force()
@@ -262,13 +273,13 @@ if (wanted('scatter')) {
   const from = first()
 
   await check('scatter', 0, ['ocean_scatter'], {}, () => water.scatter(), [
-    ['faceU', from, 6400],
-    ['faceV', from, 6400],
-    ['baseU', from, 6400],
-    ['baseV', from, 6400],
-    ['grid', from, 6400],
+    ['faceU', from, cells],
+    ['faceV', from, cells],
+    ['baseU', from, cells],
+    ['baseV', from, cells],
+    ['grid', from, cells],
     ['air'],
-    ['foamy', 0, 80],
+    ['foamy', 0, down],
   ])
 } else {
   water.scatter()
@@ -286,17 +297,21 @@ const { fade } = water
 
 water.fade = (n, count) => fade.call(water, n, count, fading)
 water.turn = function (n, d) {
-  const [px, py] = [this.x[n], this.y[n]]
+  const { coreX, coreY, radius } = this
+  // The nearest place in the box that the corners are drawn around.
+  const boxX = Math.max(-coreX, Math.min(coreX, this.x[n]))
+  const boxY = Math.max(-coreY, Math.min(coreY, this.y[n]))
+  const [px, py] = [this.x[n] - boxX, this.y[n] - boxY]
   const squared = px * px + py * py
 
-  if (squared <= 19881 * 19881) {
+  if (squared <= radius * radius) {
     return
   }
 
-  const perRadius = single(1 / 19881)
+  const perRadius = single(this.perRadius)
   const [du, dv] = [this.u[n], this.v[n]]
   const wide = single(squared)
-  const guess = single(single(single(wide * perRadius) * 0.5) + 9940.5)
+  const guess = single(single(single(wide * perRadius) * 0.5) + single(radius * 0.5))
   const rough = single(perRadius * single(2 - single(guess * perRadius)))
   const off = single(single(wide * rough) * rough)
   const each = single(rough * single(1.5 - single(off * 0.5)))
@@ -305,12 +320,12 @@ water.turn = function (n, d) {
   const ny = single(py * each)
   const push = single(single(du * nx) + single(dv * ny))
   const outward = push < 0 ? 0 : push
-  const over = single(single(0.32) * single(far - 19881))
-  const inset = single(19881 - (over > 307 ? 307 : over))
+  const over = single(single(0.32) * single(far - radius))
+  const inset = single(radius - (over > 307 ? 307 : over))
   const back = single(single(1.22) * outward)
 
-  this.x[n] = single(nx * inset) | 0
-  this.y[n] = single(ny * inset) | 0
+  this.x[n] = single(single(nx * inset) + boxX) | 0
+  this.y[n] = single(single(ny * inset) + boxY) | 0
   this.u[n] = single(du - single(back * nx)) | 0
   this.v[n] = single(dv - single(back * ny)) | 0
   if (d < 1657) {
@@ -332,9 +347,9 @@ if (wanted('move')) {
       water.advect()
     },
     [
-      ['faceU', from, 6400],
-      ['faceV', from, 6400],
-      ['grid', 0, 40320],
+      ['faceU', from, cells],
+      ['faceV', from, cells],
+      ['grid'],
       ['surface'],
       ['skin'],
       ['x'],
@@ -381,17 +396,17 @@ if (wanted('optics')) {
       water.light(bytes)
     },
     [
-      ['grid', 8320, 21120],
+      ['grid', 8320, 8320 + 2 * cells],
       ['gas'],
       ['gassy'],
       ['tracks'],
       ['rays'],
       ...Array.from({ length: 10 }, (_, n) => [
         'frame',
-        planes + n * 1600 + (top - 2) * 20,
-        planes + (n + 1) * 1600,
+        planes + (n * cells + (top - 2) * across) / 4,
+        planes + ((n + 1) * cells) / 4,
       ]),
-      ['frame', planes + 16000 + (top - 2) * 60, planes + 16000 + 4800],
+      ['frame', planes + (10 * cells + (top - 2) * 3 * across) / 4, planes + (13 * cells) / 4],
     ],
   )
 }

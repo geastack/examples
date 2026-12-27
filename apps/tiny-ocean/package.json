@@ -40,7 +40,6 @@
       "esp32": {
         "nativeSources": [
           "native/ocean_paint.S",
-          "native/ocean_lens.S",
           "native/ocean_water.S",
           "native/ocean_light.S",
           "native/ocean_drops.S",

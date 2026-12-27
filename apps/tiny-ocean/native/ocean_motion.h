@@ -26,4 +26,8 @@
 #define M_BOAT_VY 92
 #define M_ROLL 96
 #define M_SPIN 100
-#define M_WORDS 26
+// Where the boat drifts back to, and between which places it stays.
+#define M_HOME 104
+#define M_PORT 108
+#define M_STARBOARD 112
+#define M_WORDS 29
