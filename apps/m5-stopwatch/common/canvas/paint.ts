@@ -27,5 +27,5 @@ export function text(
 ) {
   ctx.font = font
   ctx.fillStyle = color
-  ctx.fillText(value, x - ctx.measureText(value) / 2, y)
+  ctx.fillText(value, x - ctx.measureText(value).width / 2, y)
 }
