@@ -902,14 +902,22 @@ export class Shade {
     const N: i32 = this.across
     const count: i32 = tiles * 8
 
+    // Where each of the six rows starts: a row is as long as the display asks,
+    // which the loop must not have to multiply by.
+    const second: i32 = above + N
+    const third: i32 = second + N
+    const fourth: i32 = third + N
+    const fifth: i32 = fourth + N
+    const sixth: i32 = fifth + N
+
     for (let i: i32 = 0; i < count; i++) {
       const at: i32 = out + (i >> 3) * 72 + (i & 7)
       const a: i32 = bytes[above + i]
-      const b: i32 = bytes[above + N + i]
-      const c: i32 = bytes[above + 2 * N + i]
-      const d: i32 = bytes[above + 3 * N + i]
-      const e: i32 = bytes[above + 4 * N + i]
-      const f: i32 = bytes[above + 5 * N + i]
+      const b: i32 = bytes[second + i]
+      const c: i32 = bytes[third + i]
+      const d: i32 = bytes[fourth + i]
+      const e: i32 = bytes[fifth + i]
+      const f: i32 = bytes[sixth + i]
 
       lanes[at] = a * 5 + d
       lanes[at + 8] = (a + d) * 3
@@ -1232,16 +1240,22 @@ export class Shade {
 
   // The seconds between their two rules, and the dot that circles the dial.
   seconds(out: Uint16Array, base: i32, y: i32, rows: i32, face: Face) {
-    const { secondLeft, secondTop } = face
-    const from: i32 = Math.max(y, secondTop)
-    const to: i32 = Math.min(y + rows, secondTop + secondRows)
+    const { second, secondLeft, secondTop } = face
+    const stride: i32 = this.stride
+    const from: i32 = most(y, secondTop)
+    const to: i32 = least(y + rows, secondTop + secondRows)
 
     for (let line: i32 = from; line < to; line++) {
       const ink: i32 = (line - secondTop) * secondColumns
-      const at: i32 = base + (line - y) * this.stride + secondLeft
+      const at: i32 = base + (line - y) * stride + secondLeft
 
+      // Most of the box is empty.
       for (let x: i32 = 0; x < secondColumns; x++) {
-        blend(out, at + x, x < 32 || x > 78 ? 0xe5ae : 0xff9a, face.second[ink + x])
+        const cover: i32 = second[ink + x]
+
+        if (cover > 0) {
+          blend(out, at + x, x < 32 || x > 78 ? 0xe5ae : 0xff9a, cover)
+        }
       }
     }
 
@@ -1264,8 +1278,17 @@ export class Shade {
     const reach: i32 = (radius >> 4) + 8
     const y0: i32 = most(y, (cy - reach) >> 4)
     const y1: i32 = least(y + rows - 1, (cy + reach) >> 4)
-    const x0: i32 = most(this.low * 2, (cx - reach) >> 4)
-    const x1: i32 = least(this.high * 2 - 1, (cx + reach) >> 4)
+
+    // Most discs lie outside the strip.
+    if (y0 > y1) {
+      return
+    }
+
+    const low: i32 = this.low
+    const high: i32 = this.high
+    const stride: i32 = this.stride
+    const x0: i32 = most(low * 2, (cx - reach) >> 4)
+    const x1: i32 = least(high * 2 - 1, (cx + reach) >> 4)
     // Straightens distance around the radius, where the edge is.
     const bend: i32 = (524288 / radius) | 0
 
@@ -1279,7 +1302,7 @@ export class Shade {
         if (inside > 0) {
           blend(
             out,
-            base + (py - y) * this.stride + px,
+            base + (py - y) * stride + px,
             color,
             inside >= 256 ? alpha : (alpha * inside) >> 8,
           )

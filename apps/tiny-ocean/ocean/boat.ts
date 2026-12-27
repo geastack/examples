@@ -87,11 +87,7 @@ class Brush {
   }
 
   clear() {
-    const cells = this.cells
-
-    for (let i: i32 = 0; i < stride * boatHeight; i++) {
-      cells[i] = 0
-    }
+    this.cells.fill(0, 0, stride * boatHeight)
   }
 
   // Adds an outline through the matrix (a -b e / b a f).
@@ -135,7 +131,6 @@ class Brush {
       return
     }
 
-    const { cells, rights, lefts } = this
     const turn: i32 = ay < by ? 1 : -1
     const low: i32 = ay < by ? by : ay
     const wide: f32 = bx - ax
@@ -149,7 +144,10 @@ class Brush {
     let here: i32 = x | 0
     let row: i32 = y >> 8
 
-    this.y0 = row < this.y0 ? row : this.y0
+    if (row < this.y0) {
+      this.y0 = row
+    }
+
     while (y < low) {
       const end: i32 = (row + 1) << 8
       const next: i32 = end < low ? end : low
@@ -164,13 +162,24 @@ class Brush {
       const at: i32 = (row * stride + first) & inside
       const whole: i32 = part << 8
 
-      lefts[row & rows] = first < lefts[row & rows] ? first : lefts[row & rows]
-      rights[row & rows] = last + 2 > rights[row & rows] ? last + 2 : rights[row & rows]
+      const least: i32 = this.lefts[row & rows]
+      const most: i32 = this.rights[row & rows]
+
+      if (first < least) {
+        this.lefts[row & rows] = first
+      }
+
+      if (last + 2 > most) {
+        this.rights[row & rows] = last + 2
+      }
+
       if (first === last) {
         const past: i32 = (part * ((l & 65535) + (r & 65535))) >> 9
+        const here0: i32 = this.cells[at]
+        const here1: i32 = this.cells[(at + 1) & inside]
 
-        cells[at] += (whole - past) * turn
-        cells[at + 1] += past * turn
+        this.cells[at] = here0 + (whole - past) * turn
+        this.cells[(at + 1) & inside] = here1 + past * turn
       } else {
         this.cross(at, last - first, whole, l & 65535, r & 65535, steep, turn)
       }
@@ -180,7 +189,9 @@ class Brush {
       row++
     }
 
-    this.y1 = row > this.y1 ? row : this.y1
+    if (row > this.y1) {
+      this.y1 = row
+    }
   }
 
   // An edge that crosses `more` columns in a row covers of each the average of
@@ -221,6 +232,8 @@ class Brush {
 
     const { cells, rights, lefts, shares } = this
     const { color, cover } = picture
+    const seenLefts = picture.lefts
+    const seenRights = picture.rights
     const last: i32 = this.y1
     const whole: i32 = (ink | (ink >>> 16)) & 0xffff
 
@@ -265,8 +278,14 @@ class Brush {
 
       cells[(first + boatWidth) & inside] = 0
       cells[(first + boatWidth + 1) & inside] = 0
-      picture.lefts[y & rows] = picture.lefts[y & rows] < from ? picture.lefts[y & rows] : from
-      picture.rights[y & rows] = picture.rights[y & rows] > to ? picture.rights[y & rows] : to
+      if (from < seenLefts[y & rows]) {
+        seenLefts[y & rows] = from
+      }
+
+      if (to > seenRights[y & rows]) {
+        seenRights[y & rows] = to
+      }
+
       lefts[y & rows] = stride
       rights[y & rows] = 0
     }
@@ -289,6 +308,7 @@ export class Boat {
   mast = new Outline('M-1.5 -83L1.5 -83L1.5 -9L-1.5 -9', 1)
   port = new Outline('M1.8 0L0.9 1.6L-0.9 1.6L-1.8 0L-0.9 -1.6L0.9 -1.6', 1)
   flag = new Outline('M0 -82L-18 -79L0 -74', 1)
+  flagEdge = new Outline('M0 -82L-18 -79L0 -74', 1)
   hullEdge = new Outline('', 1)
   sailEdge = new Outline('', 1)
   jibEdge = new Outline('', 1)
@@ -331,7 +351,8 @@ export class Boat {
     const dark = spread(34, 29, 23)
 
     this.paint(this.mast, dark)
-    this.paint(this.flag.grown(1.5), dark)
+    this.flagEdge.grow(this.flag, 1.5)
+    this.paint(this.flagEdge, dark)
     this.paint(this.flag, spread(255, 103, 64))
     this.paint(this.sailEdge, dark)
     this.paint(this.sail, spread(255, 173, 69))

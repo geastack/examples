@@ -81,6 +81,50 @@ export class Outline {
   }
 
   // The same closed shape grown by `by` on every side, for a border around it.
+  // The same for an outline that changes all the time: this one becomes
+  // `from`, grown, without new memory. Both have as many points.
+  grow(from: Outline, by: f32) {
+    const points = from.points
+    const next = this.points
+    const n: i32 = points.length >> 1
+    let area: f32 = 0
+
+    for (let i: i32 = 0; i < n; i++) {
+      const j: i32 = i + 1 < n ? i + 1 : 0
+      const ax: f32 = points[i * 2]
+      const ay: f32 = points[i * 2 + 1]
+      const bx: f32 = points[j * 2]
+      const by: f32 = points[j * 2 + 1]
+
+      area += ax * by - bx * ay
+    }
+
+    const side: f32 = area > 0 ? by : -by
+
+    for (let i: i32 = 0; i < n; i++) {
+      const p: i32 = i > 0 ? i - 1 : n - 1
+      const q: i32 = i + 1 < n ? i + 1 : 0
+      const hereX: f32 = points[i * 2]
+      const hereY: f32 = points[i * 2 + 1]
+      const ax: f32 = hereX - points[p * 2]
+      const ay: f32 = hereY - points[p * 2 + 1]
+      const bx: f32 = points[q * 2] - hereX
+      const by: f32 = points[q * 2 + 1] - hereY
+      const along: f32 = Math.sqrt(ax * ax + ay * ay)
+      const ahead: f32 = Math.sqrt(bx * bx + by * by)
+      const al: f32 = along > 0.001 ? along : 0.001
+      const bl: f32 = ahead > 0.001 ? ahead : 0.001
+      const nx: f32 = ay / al + by / bl
+      const ny: f32 = -ax / al - bx / bl
+      const square: f32 = nx * nx + ny * ny
+      const far: f32 = 2 / (square > 0.01 ? square : 0.01)
+      const reach: f32 = (far < 1.6 ? far : 1.6) * side
+
+      next[i * 2] = hereX + nx * reach
+      next[i * 2 + 1] = hereY + ny * reach
+    }
+  }
+
   grown(by: number) {
     const out = new Outline('', 1)
     const points = this.points

@@ -35,13 +35,8 @@ const LOW: i32 = -32768
 const HIGH: i32 = 32767
 // Particles in hand at once, and where the numbers about them are.
 const block: i32 = 256
-const cellOf: i32 = 0
-const alongOf: i32 = 256
-const downOf: i32 = 512
 const depthOf: i32 = 768
 const markOf: i32 = 1024
-// Four runs of pairs, one for each corner around a particle.
-const corners: i32 = 1280
 // The highest particles so far.
 const highOf: i32 = 3328
 // What the water works in. The chip has little memory of its own, and all else
@@ -844,83 +839,59 @@ export class Water {
     this.advect()
   }
 
-  // Finds the faces around each of the particles from `n` on, and how far it
-  // is past the upper left one of them, in eighths of a cell, rounded. The grid
-  // starts `left` and `up` of the middle.
-  locate(n: i32, count: i32, left: i32, up: i32) {
+  // Sums up one direction of the particles' velocities, from cell `row` on, and
+  // their foam the second time. Each particle leaves its weight at the four
+  // faces around it, in eighths of a cell each way, and with it that share of
+  // its speed, as momentum / 32. The grid starts `left` and `up` of the middle.
+  collect(speed: Int16Array, row: i32, left: i32, up: i32, foamy: boolean) {
     const N: i32 = this.across
-    const lanes = this.lanes
-    const x = this.x
-    const y = this.y
+    const cells: i32 = this.cells
+    const { chip, count, sums, x, y } = this
     const beside: i32 = left & HIGH
     const above: i32 = up & HIGH
-
-    for (let i: i32 = 0; i < count; i++) {
-      const across: i32 = (x[n + i] + beside) >> 6
-      const high: i32 = (y[n + i] + above) >> 6
-
-      lanes[alongOf + i] = across & 7
-      lanes[downOf + i] = high & 7
-      // The mask tells the compiler how large the factor can be, which it
-      // has to know to do this eight particles at a time.
-      lanes[cellOf + i] = ((high >> 3) * (N & 127) + (across >> 3)) & inside
-    }
-  }
-
-  // What each particle leaves at its four faces: weight and momentum / 32.
-  share4(speed: Int16Array, n: i32, count: i32) {
-    const lanes = this.lanes
-
-    for (let i: i32 = 0; i < count; i++) {
-      const r: i32 = lanes[alongOf + i] & 7
-      const s: i32 = lanes[downOf + i] & 7
-      const w: i32 = speed[n + i]
-      const last: i32 = r * s
-      const ahead: i32 = r * 8 - last
-      const below: i32 = s * 8 - last
-      const first: i32 = 64 - r * 8 - below
-
-      lanes[corners + i * 2] = first
-      lanes[corners + i * 2 + 1] = Math.max(LOW, Math.min(HIGH, (w * first + 16) >> 5))
-      lanes[corners + 512 + i * 2] = ahead
-      lanes[corners + 512 + i * 2 + 1] = Math.max(LOW, Math.min(HIGH, (w * ahead + 16) >> 5))
-      lanes[corners + 1024 + i * 2] = below
-      lanes[corners + 1024 + i * 2 + 1] = Math.max(LOW, Math.min(HIGH, (w * below + 16) >> 5))
-      lanes[corners + 1536 + i * 2] = last
-      lanes[corners + 1536 + i * 2 + 1] = Math.max(LOW, Math.min(HIGH, (w * last + 16) >> 5))
-    }
-  }
-
-  // Adds it there, weight and momentum at once.
-  leave(count: i32) {
-    const N: i32 = this.across
-    const { lanes, sums, words } = this
-
-    for (let i: i32 = 0; i < count; i++) {
-      const a: i32 = lanes[cellOf + i] & inside
-
-      sums[a] += words[640 + i]
-      sums[a + 1] += words[896 + i]
-      sums[a + (N & 127)] += words[1152 + i]
-      sums[a + (N & 127) + 1] += words[1408 + i]
-    }
-  }
-
-  // Sums up one direction of the particles' velocities, from cell `row` on, and
-  // their foam the second time.
-  collect(speed: Int16Array, row: i32, left: i32, up: i32, foamy: boolean) {
-    const cells: i32 = this.cells
-    const { count, sums } = this
+    // A cell is a pair: the weight, then the momentum.
+    const below: i32 = N * 2
 
     flood(sums, row, cells, 0)
-    for (let n: i32 = 0; n < count; n += block) {
-      const some: i32 = count - n < block ? count - n : block
+    for (let i: i32 = 0; i < count; i++) {
+      const across: i32 = (x[i] + beside) >> 6
+      const high: i32 = (y[i] + above) >> 6
+      const r: i32 = across & 7
+      const s: i32 = high & 7
+      // The masks tell the compiler how large the numbers can be, which it
+      // has to know to do this eight particles at a time.
+      const at: i32 = (((high >> 3) * (N & 127) + (across >> 3)) & inside) * 2
+      const w: i32 = speed[i]
+      const last: i32 = r * s
+      const ahead: i32 = r * 8 - last
+      const under: i32 = s * 8 - last
+      const first: i32 = 64 - r * 8 - under
 
-      this.locate(n, some, left, up)
-      this.share4(speed, n, some)
-      this.leave(some)
-      if (foamy) {
-        this.aerate(n, some)
+      chip[at] = Math.max(LOW, Math.min(HIGH, chip[at] + first))
+      chip[at + 1] = Math.max(
+        LOW,
+        Math.min(HIGH, chip[at + 1] + Math.max(LOW, Math.min(HIGH, (w * first + 16) >> 5))),
+      )
+      chip[at + 2] = Math.max(LOW, Math.min(HIGH, chip[at + 2] + ahead))
+      chip[at + 3] = Math.max(
+        LOW,
+        Math.min(HIGH, chip[at + 3] + Math.max(LOW, Math.min(HIGH, (w * ahead + 16) >> 5))),
+      )
+      chip[at + below] = Math.max(LOW, Math.min(HIGH, chip[at + below] + under))
+      chip[at + below + 1] = Math.max(
+        LOW,
+        Math.min(HIGH, chip[at + below + 1] + Math.max(LOW, Math.min(HIGH, (w * under + 16) >> 5))),
+      )
+      chip[at + below + 2] = Math.max(LOW, Math.min(HIGH, chip[at + below + 2] + last))
+      chip[at + below + 3] = Math.max(
+        LOW,
+        Math.min(HIGH, chip[at + below + 3] + Math.max(LOW, Math.min(HIGH, (w * last + 16) >> 5))),
+      )
+    }
+
+    if (foamy) {
+      for (let n: i32 = 0; n < count; n += block) {
+        this.aerate(n, count - n < block ? count - n : block)
       }
     }
   }
@@ -1442,50 +1413,36 @@ export class Water {
     }
   }
 
-  // Moves on one direction of the velocities, whose gains start `at`.
+  // Moves on one direction of the velocities, whose gains start `at`: each
+  // particle keeps its own and gains what the four faces around it did. The
+  // grid starts `left` and `up` of the middle.
   quicken(speed: Int16Array, at: i32, n: i32, count: i32, left: i32, up: i32) {
-    this.locate(n, count, left, up)
-    this.gather(count, at)
-    this.gain(speed, n, count)
-  }
-
-  // Looks up what starts `at` around each particle.
-  gather(count: i32, at: i32) {
     const N: i32 = this.across
-    const { chip, lanes } = this
-
-    for (let i: i32 = 0; i < count; i++) {
-      const a: i32 = (at + lanes[cellOf + i]) & 16383
-
-      lanes[corners + i * 2] = chip[a]
-      lanes[corners + i * 2 + 1] = chip[a + 1]
-      lanes[corners + 512 + i * 2] = chip[a + (N & 127)]
-      lanes[corners + 512 + i * 2 + 1] = chip[a + (N & 127) + 1]
-    }
-  }
-
-  // Each particle keeps its own velocity and gains what the faces did.
-  gain(speed: Int16Array, n: i32, count: i32) {
-    const lanes = this.lanes
+    const { chip, x, y } = this
     const keep: i32 = this.keep
+    const beside: i32 = left & HIGH
+    const above: i32 = up & HIGH
 
     for (let i: i32 = 0; i < count; i++) {
-      const r: i32 = lanes[alongOf + i] & 7
-      const s: i32 = lanes[downOf + i] & 7
+      const across: i32 = (x[n + i] + beside) >> 6
+      const high: i32 = (y[n + i] + above) >> 6
+      const r: i32 = across & 7
+      const s: i32 = high & 7
+      const cell: i32 = ((high >> 3) * (N & 127) + (across >> 3)) & inside
       const last: i32 = r * s
       const ahead: i32 = r * 8 - last
-      const below: i32 = s * 8 - last
-      const first: i32 = 64 - r * 8 - below
+      const under: i32 = s * 8 - last
+      const first: i32 = 64 - r * 8 - under
 
       speed[n + i] = Math.max(
         LOW,
         Math.min(
           HIGH,
           (speed[n + i] * keep +
-            lanes[corners + i * 2] * first +
-            lanes[corners + i * 2 + 1] * ahead +
-            lanes[corners + 512 + i * 2] * below +
-            lanes[corners + 512 + i * 2 + 1] * last +
+            chip[at + cell] * first +
+            chip[at + cell + 1] * ahead +
+            chip[at + cell + N] * under +
+            chip[at + cell + N + 1] * last +
             256) >>
             9,
         ),
@@ -1516,7 +1473,6 @@ export class Water {
   // in it, throw it upwards.
   splash(n: i32, d: i32) {
     const N: i32 = this.across
-    const wall = this.wall
     const centerX: i32 = this.centerX
     const centerY: i32 = this.centerY
     const wallTop: i32 = this.wallTop
@@ -1544,8 +1500,8 @@ export class Water {
     if (line >= 0 && line < wallRows) {
       const c: i32 = line * 256 + (((px - 683) * 3) >> 9)
 
-      if (wall[c] > 128) {
-        const edge: i32 = wall[c + 2] - wall[c - 2]
+      if (this.wall[c] > 128) {
+        const edge: i32 = this.wall[c + 2] - this.wall[c - 2]
 
         if (edge * du > 0) {
           dv -= ((du < 0 ? -du : du) * 37) >> 6
@@ -2216,6 +2172,7 @@ export class Water {
     const left: i32 = (fade * 256) | 0
 
     const rows: i32 = this.down
+    const shaftEnd: i32 = this.shaftEnd
 
     wipe(chip, (top >> 1) * shaftWidth, (rows >> 1) * shaftWidth, 0)
 
@@ -2251,7 +2208,7 @@ export class Water {
         let start: i32 = (row >> 1) * shaftWidth
 
         for (; row < rows; row += 2) {
-          if (x < 768 || x > this.shaftEnd) {
+          if (x < 768 || x > shaftEnd) {
             break
           }
 

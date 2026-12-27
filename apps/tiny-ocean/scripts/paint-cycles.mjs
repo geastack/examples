@@ -118,7 +118,9 @@ export function paintCycles(Scene, options) {
       entry: 'paint.bench.ts',
       extra: { 'paint.bench.ts': bench },
       // A method that is called once would disappear into its caller.
-      options: [...options, '-fno-inline-functions-called-once'],
+      // Nor may it be cloned for the one caller here: the clone takes other
+      // arguments than the method.
+      options: [...options, '-fno-inline-functions-called-once', '-fno-ipa-sra', '-fno-ipa-cp'],
       worker: false,
     }),
     { bytes: 1 << 23 },
@@ -196,7 +198,8 @@ export function paintCycles(Scene, options) {
   for (let y = 0; y < 466; y += rows) {
     const count = Math.min(rows, 466 - y)
 
-    board.measure(`y=${String(y).padStart(3)}`, paint, [self, ...args, y, count])
+    // No origin: the optional argument is two words, both zero.
+    board.measure(`y=${String(y).padStart(3)}`, paint, [self, ...args, y, count, 0, 0, 0])
     // One strip follows the other.
     board.cache.warm = true
     const got = new Uint16Array(board.view.buffer, out.data, 466 * count)
