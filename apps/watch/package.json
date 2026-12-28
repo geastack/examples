@@ -22,6 +22,9 @@
     "name": "Watch",
     "entry": "index.tsx",
     "runtime": "gea",
+    "embeddedAssets": {
+      "compileTimeOnly": ["fonts/"]
+    },
     "targets": {
       "web": true,
       "esp32": true,

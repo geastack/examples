@@ -1,3 +1,15 @@
+/* The typefaces GeaOS's own apps use (Barlow Semi Condensed, OFL). */
+
+@font-face {
+  font-family: "Barlow SC B";
+  src: url("../fonts/BarlowSemiCondensed-Bold.ttf");
+}
+
+@font-face {
+  font-family: "Barlow SC M";
+  src: url("../fonts/BarlowSemiCondensed-Medium.ttf");
+}
+
 .face {
   width: 100vw;
   height: 100vh;
@@ -10,6 +22,35 @@
   flex-direction: column;
   align-items: center;
   justify-content: space-evenly;
+}
+
+/* The inline viewport sizes scale these embedded glyphs on other displays. */
+.face .battery, .face .notification {
+  font-family: "Barlow SC M";
+  font-size: 21px;
+}
+
+.face .date {
+  font-family: "Barlow SC M";
+  font-size: 27px;
+}
+
+.face .brand {
+  font-family: "Barlow SC B";
+  font-size: 21px;
+  --gea-font-charset: "GeaOS";
+}
+
+.face .hours, .face .minutes, .face .colon {
+  font-family: "Barlow SC B";
+  font-size: 103px;
+  --gea-font-charset: "0123456789:";
+}
+
+.face .seconds {
+  font-family: "Barlow SC B";
+  font-size: 41px;
+  --gea-font-charset: "0123456789";
 }
 
 .face .battery { color: #4ade80; }
