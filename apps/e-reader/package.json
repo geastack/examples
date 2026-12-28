@@ -4,7 +4,7 @@
     "build": "gea build --target web",
     "check": "tsc --noEmit",
     "index:books": "node scripts/index-books.mjs",
-    "test": "vitest run",
+    "test": "bash ../../scripts/test-serial.sh",
     "test:native": "node scripts/test-native-parser.mjs"
   },
   "dependencies": {

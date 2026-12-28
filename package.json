@@ -10,6 +10,8 @@
   ],
   "license": "MIT",
   "scripts": {
+    "ci:test": "npm run test --workspaces --if-present && npm run test:native --workspaces --if-present && npm run check --workspaces --if-present",
+    "ci:win32": "node scripts/check-windows.mjs",
     "test:balls:gate": "node --test scripts/test/bouncing-balls-fps.test.mjs",
     "test:balls:device": "node scripts/check-bouncing-balls-fps.mjs --device"
   },

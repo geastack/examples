@@ -3,7 +3,7 @@
   "scripts": {
     "build": "gea build --target web",
     "check": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "bash ../../scripts/test-serial.sh"
   },
   "dependencies": {
     "@geajs/core": "^1.5.1",
