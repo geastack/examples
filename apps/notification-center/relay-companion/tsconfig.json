@@ -21,6 +21,7 @@
     "../../node_modules/@geajs/vite-plugin/gea-env.d.ts"
   ],
   "exclude": [
+    "dist",
     "vite.config.ts"
   ]
 }
