@@ -863,6 +863,7 @@ ocean_ahead:
     mull a6, a6, a5
     mull a7, a7, a5
     add a3, a3, a6
+    BEHIND_CACHE(a3, a8, .Lahead_done)
     // All the lines that hold a part of it.
     extui a8, a3, 0, 6
     add a7, a7, a8

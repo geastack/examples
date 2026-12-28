@@ -29,8 +29,6 @@ export const S: f32 = 3600 / 466
 // Eight particles fill two cells. Weights are in eighths of a cell, so one
 // particle adds 64 and a full cell holds 256.
 export const capacity: i32 = 8192
-// From one number about a particle to the next one.
-const apart: i32 = 9024
 const LOW: i32 = -32768
 const HIGH: i32 = 32767
 // Particles in hand at once, and where the numbers about them are.
@@ -219,14 +217,13 @@ class Wander {
 export class Water {
   // Positions from the middle, in 1/512 cell, velocities in 1/512 cell a tick,
   // and foam up to 1023.
-  // Those of one particle are not a multiple of the cache's size apart, where
-  // they would push each other out.
-  particles = new Int16Array(5 * apart)
-  x = new Int16Array(this.particles.buffer, 0, capacity)
-  y = new Int16Array(this.particles.buffer, apart * 2, capacity)
-  u = new Int16Array(this.particles.buffer, apart * 4, capacity)
-  v = new Int16Array(this.particles.buffer, apart * 6, capacity)
-  foam = new Int16Array(this.particles.buffer, apart * 8, capacity)
+  // Every pass runs through all of them, several times a step: where the chip
+  // has room of its own for them, none of those runs waits for the cache.
+  x: Int16Array
+  y: Int16Array
+  u: Int16Array
+  v: Int16Array
+  foam: Int16Array
   count: i32 = 0
   // Whether the hand-written passes do the particles.
   native = false
@@ -443,6 +440,17 @@ export class Water {
     this.spareAt = 2 * cells
     this.windowSize = windowSize
     this.chip = Simd.lanes(chipSize)
+    // After the sums, which are read at random, and the positions first: every
+    // pass reads those. In pairs, since a board lends only a few pieces and
+    // rarely has a large one free.
+    const places = Simd.lanes(2 * capacity)
+    const speeds = Simd.lanes(2 * capacity)
+
+    this.x = new Int16Array(places.buffer, places.byteOffset, capacity)
+    this.y = new Int16Array(places.buffer, places.byteOffset + capacity * 2, capacity)
+    this.u = new Int16Array(speeds.buffer, speeds.byteOffset, capacity)
+    this.v = new Int16Array(speeds.buffer, speeds.byteOffset + capacity * 2, capacity)
+    this.foam = new Int16Array(capacity)
     this.lanes = new Int16Array(this.chip.buffer, this.spareAt * 2, chipSize - this.spareAt)
     this.words = new Int32Array(this.chip.buffer, this.spareAt * 2, (chipSize - this.spareAt) / 2)
     this.sums = new Int32Array(this.chip.buffer)
@@ -1470,54 +1478,66 @@ export class Water {
   }
 
   // The water close to the surface takes in air, and the numerals, which stand
-  // in it, throw it upwards.
-  splash(n: i32, d: i32) {
+  // in it, throw it upwards. For the `marked` particles listed of the block at
+  // `n`: a few hundred in a step, so all it needs is at hand before the first.
+  splash(n: i32, some: i32, marked: i32) {
+    const { foam, grid, lanes, picked, u, v, wall, x, y } = this
     const N: i32 = this.across
     const centerX: i32 = this.centerX
     const centerY: i32 = this.centerY
     const wallTop: i32 = this.wallTop
     const wallRows: i32 = this.wallRows
-    const sx: i32 = this.x[n]
-    const sy: i32 = this.y[n]
-    const px: i32 = sx + centerX
-    const py: i32 = sy + centerY
-    let du: i32 = this.u[n]
-    let dv: i32 = this.v[n]
-    let foam: i32 = this.foam[n]
-    // Fast water at the surface entrains air. Waves on this grid carry it a
-    // fifth slower than on the finer one of the prototype: 0.16 of a cell
-    // squared does here what 0.26 did there, and what is above counts for more.
-    const speed: i32 = du * du + dv * dv
 
-    if (d < 994 && speed > 17600) {
-      const made: i32 = (((speed - 17600) >> 7) * 13) >> 3
+    for (let m: i32 = 0; m < marked; m++) {
+      const i: i32 = picked[m]
 
-      foam = made > foam ? made : foam
-    }
+      if (i >= some) {
+        continue
+      }
 
-    const line: i32 = (((py - 683) * 3) >> 9) - wallTop
+      const at: i32 = n + i
+      const d: i32 = lanes[depthOf + i]
+      const px: i32 = x[at] + centerX
+      const py: i32 = y[at] + centerY
+      let du: i32 = u[at]
+      let dv: i32 = v[at]
+      let air: i32 = foam[at]
+      // Fast water at the surface entrains air. Waves on this grid carry it a
+      // fifth slower than on the finer one of the prototype: 0.16 of a cell
+      // squared does here what 0.26 did there, and what is above counts for
+      // more.
+      const speed: i32 = du * du + dv * dv
 
-    if (line >= 0 && line < wallRows) {
-      const c: i32 = line * 256 + (((px - 683) * 3) >> 9)
+      if (d < 994 && speed > 17600) {
+        const made: i32 = (((speed - 17600) >> 7) * 13) >> 3
 
-      if (this.wall[c] > 128) {
-        const edge: i32 = this.wall[c + 2] - this.wall[c - 2]
+        air = made > air ? made : air
+      }
 
-        if (edge * du > 0) {
-          dv -= ((du < 0 ? -du : du) * 37) >> 6
-          du = (du * -12) >> 6
-          foam += (speed * 5) >> 9
-          this.u[n] = du
-          this.v[n] = dv
+      const line: i32 = (((py - 683) * 3) >> 9) - wallTop
+
+      if (line >= 0 && line < wallRows) {
+        const c: i32 = line * 256 + (((px - 683) * 3) >> 9)
+
+        if (wall[c] > 128) {
+          const edge: i32 = wall[c + 2] - wall[c - 2]
+
+          if (edge * du > 0) {
+            dv -= ((du < 0 ? -du : du) * 37) >> 6
+            du = (du * -12) >> 6
+            air += (speed * 5) >> 9
+            u[at] = du
+            v[at] = dv
+          }
         }
       }
-    }
 
-    if (d < 0 && this.grid[((py >> 9) * N + (px >> 9)) & inside] < 88) {
-      foam = 1023
-    }
+      if (d < 0 && grid[((py >> 9) * N + (px >> 9)) & inside] < 88) {
+        air = 1023
+      }
 
-    this.foam[n] = foam > 1023 ? 1023 : foam
+      foam[at] = air > 1023 ? 1023 : air
+    }
   }
 
   slide(along: Int16Array, speed: Int16Array, n: i32, count: i32, ticks: i32) {
@@ -1572,8 +1592,14 @@ export class Water {
     }
   }
 
-  // Takes away the outward momentum only, so water runs along the glass.
-  turn(n: i32, d: i32) {
+  // Takes away the outward momentum only, so water runs along the glass, and
+  // lists what has left the water, after the `flights` listed already. For the
+  // `marked` particles listed of the block at `n`. Returns how many fly now.
+  turn(n: i32, some: i32, marked: i32, flights: i32): i32 {
+    const { flying, foam, grid, lanes, picked, skin, u, v, x, y } = this
+    const N: i32 = this.across
+    const centerX: i32 = this.centerX
+    const centerY: i32 = this.centerY
     const coreX: i32 = this.coreX
     const coreY: i32 = this.coreY
     const westX: i32 = -coreX
@@ -1581,55 +1607,75 @@ export class Water {
     const radius: i32 = this.radius
     const reach: i32 = radius * radius
     const perRadius: f32 = this.perRadius
-    const sx: i32 = this.x[n]
-    const sy: i32 = this.y[n]
-    // The nearest place in the box that the corners are drawn around: the glass
-    // is one radius from there.
-    const boxX: i32 = sx < westX ? westX : sx > coreX ? coreX : sx
-    const boxY: i32 = sy < northY ? northY : sy > coreY ? coreY : sy
-    const px: i32 = sx - boxX
-    const py: i32 = sy - boxY
-    const squared: i32 = px * px + py * py
 
-    if (squared <= reach) {
-      return
+    for (let m: i32 = 0; m < marked; m++) {
+      const i: i32 = picked[m]
+
+      if (i >= some) {
+        continue
+      }
+
+      const at: i32 = n + i
+      const d: i32 = lanes[depthOf + i]
+      const sx: i32 = x[at]
+      const sy: i32 = y[at]
+      // The nearest place in the box that the corners are drawn around: the
+      // glass is one radius from there.
+      const boxX: i32 = sx < westX ? westX : sx > coreX ? coreX : sx
+      const boxY: i32 = sy < northY ? northY : sy > coreY ? coreY : sy
+      const px: i32 = sx - boxX
+      const py: i32 = sy - boxY
+      const squared: i32 = px * px + py * py
+
+      if (squared > reach) {
+        const du: f32 = u[at]
+        const dv: f32 = v[at]
+        const ox: f32 = px
+        const oy: f32 = py
+        // It is never far past the glass, so two steps of Newton's method find
+        // one over the length, starting from the radius.
+        const wide: f32 = squared
+        const guess: f32 = (wide * perRadius + radius) * 0.5
+        const rough: f32 = perRadius * (2 - guess * perRadius)
+        const off: f32 = wide * rough * rough
+        const each: f32 = rough * (1.5 - off * 0.5)
+        const far: f32 = wide * each
+        const nx: f32 = ox * each
+        const ny: f32 = oy * each
+        const push: f32 = du * nx + dv * ny
+        const outward: f32 = push < 0 ? 0 : push
+        const over: f32 = 0.32 * (far - radius)
+        const inset: f32 = radius - (over > 307 ? 307 : over)
+
+        x[at] = (nx * inset + boxX) | 0
+        y[at] = (ny * inset + boxY) | 0
+        u[at] = (du - 1.22 * outward * nx) | 0
+        v[at] = (dv - 1.22 * outward * ny) | 0
+        if (d < 1657) {
+          const made: i32 = (outward * 2.2) | 0
+          const air: i32 = foam[at]
+
+          foam[at] = made > 1023 ? 1023 : made > air ? made : air
+        }
+      }
+
+      if (d < 1100 && flights < 256) {
+        const column: i32 = (x[at] + centerX) >> 9
+        const row: i32 = y[at]
+
+        if (row < skin[column & 127] && grid[(((row + centerY) >> 9) * N + column) & inside] < 93) {
+          flying[flights++] = at
+        }
+      }
     }
 
-    const du: f32 = this.u[n]
-    const dv: f32 = this.v[n]
-    const ox: f32 = px
-    const oy: f32 = py
-    // It is never far past the glass, so two steps of Newton's method find one
-    // over the length, starting from the radius.
-    const wide: f32 = squared
-    const guess: f32 = (wide * perRadius + radius) * 0.5
-    const rough: f32 = perRadius * (2 - guess * perRadius)
-    const off: f32 = wide * rough * rough
-    const each: f32 = rough * (1.5 - off * 0.5)
-    const far: f32 = wide * each
-    const nx: f32 = ox * each
-    const ny: f32 = oy * each
-    const push: f32 = du * nx + dv * ny
-    const outward: f32 = push < 0 ? 0 : push
-    const over: f32 = 0.32 * (far - radius)
-    const inset: f32 = radius - (over > 307 ? 307 : over)
-
-    this.x[n] = (nx * inset + boxX) | 0
-    this.y[n] = (ny * inset + boxY) | 0
-    this.u[n] = (du - 1.22 * outward * nx) | 0
-    this.v[n] = (dv - 1.22 * outward * ny) | 0
-    if (d < 1657) {
-      const made: i32 = (outward * 2.2) | 0
-
-      this.foam[n] = made > 1023 ? 1023 : made > this.foam[n] ? made : this.foam[n]
-    }
+    return flights
   }
 
   advect() {
     const N: i32 = this.across
     const cells: i32 = this.cells
-    const { flying, lanes, picked, skin, surface, x, y } = this
-    const mass = this.grid
+    const { lanes, skin, surface, x, y } = this
     const count = this.count
     const pace: f32 = this.pace
     const ticks: i32 = (pace * 256) | 0
@@ -1659,45 +1705,11 @@ export class Water {
       this.quicken(this.u, 0, n, some, beside, higher)
       this.quicken(this.v, cells, n, some, before, above)
       this.fade(n, some, fading)
-      let marked: i32 = this.pick(pairs)
-
-      for (let m: i32 = 0; m < marked; m++) {
-        const i: i32 = picked[m]
-
-        if (i < some) {
-          this.splash(n + i, lanes[depthOf + i])
-        }
-      }
-
+      this.splash(n, some, this.pick(pairs))
       this.slide(x, this.u, n, some, ticks)
       this.slide(y, this.v, n, some, ticks)
       this.reach(n, some)
-      marked = this.pick(pairs)
-      for (let m: i32 = 0; m < marked; m++) {
-        const i: i32 = picked[m]
-
-        if (i >= some) {
-          continue
-        }
-
-        const d: i32 = lanes[depthOf + i]
-
-        this.turn(n + i, d)
-        if (d < 1325) {
-          const px: i32 = x[n + i]
-          const py: i32 = y[n + i]
-          const column: i32 = (px + centerX) >> 9
-
-          if (
-            d < 1100 &&
-            flights < 256 &&
-            py < skin[column & 127] &&
-            mass[(((py + centerY) >> 9) * N + column) & inside] < 93
-          ) {
-            flying[flights++] = n + i
-          }
-        }
-      }
+      flights = this.turn(n, some, this.pick(pairs), flights)
     }
 
     for (let i: i32 = 0; i < block; i++) {
@@ -1756,7 +1768,8 @@ export class Water {
     const reach: i32 = (this.pace * 16 + 8) | 0
     const ease: i32 = (this.pace * 8) | 0
 
-    wipe(grid, densityAt, densityAt + from, 0)
+    // The rows above those were clear in the last picture, and still are.
+    wipe(grid, densityAt + this.dry * N, densityAt + from, 0)
     // Density from the mass, half of it from the neighbours'.
     for (let i: i32 = from; i < last; i++) {
       const all: i32 = Math.max(
@@ -1837,7 +1850,7 @@ export class Water {
     const top: i32 = this.top
     let found: i32 = 1
 
-    wipe(grid, depthAt, depthAt + top * N, 0)
+    wipe(grid, depthAt + this.dry * N, depthAt + top * N, 0)
     wipe(grid, depthAt + top * N, depthAt + cells, 1600)
     closed.fill(0)
     // Down to where there is only water, but not just that of a crest.

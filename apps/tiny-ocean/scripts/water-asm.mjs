@@ -296,41 +296,64 @@ const calm = single(single(1 - single(Math.exp(single(pace * single(-0.1278334))
 const { fade } = water
 
 water.fade = (n, count) => fade.call(water, n, count, fading)
-water.turn = function (n, d) {
-  const { coreX, coreY, radius } = this
-  // The nearest place in the box that the corners are drawn around.
-  const boxX = Math.max(-coreX, Math.min(coreX, this.x[n]))
-  const boxY = Math.max(-coreY, Math.min(coreY, this.y[n]))
-  const [px, py] = [this.x[n] - boxX, this.y[n] - boxY]
-  const squared = px * px + py * py
-
-  if (squared <= radius * radius) {
-    return
-  }
-
+water.turn = function (n, some, marked, flights) {
+  const { coreX, coreY, radius, centerX, centerY, across } = this
   const perRadius = single(this.perRadius)
-  const [du, dv] = [this.u[n], this.v[n]]
-  const wide = single(squared)
-  const guess = single(single(single(wide * perRadius) * 0.5) + single(radius * 0.5))
-  const rough = single(perRadius * single(2 - single(guess * perRadius)))
-  const off = single(single(wide * rough) * rough)
-  const each = single(rough * single(1.5 - single(off * 0.5)))
-  const far = single(wide * each)
-  const nx = single(px * each)
-  const ny = single(py * each)
-  const push = single(single(du * nx) + single(dv * ny))
-  const outward = push < 0 ? 0 : push
-  const over = single(single(0.32) * single(far - radius))
-  const inset = single(radius - (over > 307 ? 307 : over))
-  const back = single(single(1.22) * outward)
 
-  this.x[n] = single(single(nx * inset) + boxX) | 0
-  this.y[n] = single(single(ny * inset) + boxY) | 0
-  this.u[n] = single(du - single(back * nx)) | 0
-  this.v[n] = single(dv - single(back * ny)) | 0
-  if (d < 1657) {
-    this.foam[n] = Math.max(this.foam[n], Math.min(1023, single(outward * single(2.2)) | 0))
+  for (let m = 0; m < marked; m++) {
+    const i = this.picked[m]
+
+    if (i >= some) {
+      continue
+    }
+
+    const at = n + i
+    const d = this.lanes[768 + i]
+    // The nearest place in the box that the corners are drawn around.
+    const boxX = Math.max(-coreX, Math.min(coreX, this.x[at]))
+    const boxY = Math.max(-coreY, Math.min(coreY, this.y[at]))
+    const [px, py] = [this.x[at] - boxX, this.y[at] - boxY]
+    const squared = px * px + py * py
+
+    if (squared > radius * radius) {
+      const [du, dv] = [this.u[at], this.v[at]]
+      const wide = single(squared)
+      const guess = single(single(single(wide * perRadius) * 0.5) + single(radius * 0.5))
+      const rough = single(perRadius * single(2 - single(guess * perRadius)))
+      const off = single(single(wide * rough) * rough)
+      const each = single(rough * single(1.5 - single(off * 0.5)))
+      const far = single(wide * each)
+      const nx = single(px * each)
+      const ny = single(py * each)
+      const push = single(single(du * nx) + single(dv * ny))
+      const outward = push < 0 ? 0 : push
+      const over = single(single(0.32) * single(far - radius))
+      const inset = single(radius - (over > 307 ? 307 : over))
+      const back = single(single(1.22) * outward)
+
+      this.x[at] = single(single(nx * inset) + boxX) | 0
+      this.y[at] = single(single(ny * inset) + boxY) | 0
+      this.u[at] = single(du - single(back * nx)) | 0
+      this.v[at] = single(dv - single(back * ny)) | 0
+      if (d < 1657) {
+        this.foam[at] = Math.max(this.foam[at], Math.min(1023, single(outward * single(2.2)) | 0))
+      }
+    }
+
+    if (d < 1100 && flights < 256) {
+      const column = (this.x[at] + centerX) >> 9
+      const row = this.y[at]
+
+      if (
+        row < this.skin[column & 127] &&
+        this.grid[(((row + centerY) >> 9) * across + column) & 8191] < 93
+      ) {
+        this.flying[flights++] = at
+      }
+    }
   }
+
+  return flights
 }
 
 if (wanted('move')) {

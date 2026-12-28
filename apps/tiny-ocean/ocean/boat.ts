@@ -27,6 +27,9 @@ const inside: i32 = 8191
 const rows: i32 = 127
 // An edge may touch the two cells past the last pixel of its row.
 const stride: i32 = boatWidth + 2
+// Where the picture ends, as the brush counts.
+const mostX: i32 = boatWidth << 24
+const mostY: i32 = boatHeight * 256
 
 // Colour, opacity, both ends of each row, and the place.
 export const boatWords: i32 = pixels / 2 + pixels / 2 + 128 + 128 + 2
@@ -97,11 +100,16 @@ class Brush {
     }
 
     const { ends, points } = shape
+    // Columns in 1/2^24: by 2^9 here, and by the 2^15 that are left when
+    // rounding.
+    const across: f32 = a * 512
+    const along: f32 = b * 512
+    const from: f32 = e * 512
     let start: i32 = 0
 
     for (let k: i32 = 0; k < ends.length; k++) {
       const end: i32 = ends[k]
-      let fromX: f32 = 0
+      let fromX: i32 = 0
       let fromY: i32 = 0
 
       // The last point comes before the first one.
@@ -109,9 +117,12 @@ class Brush {
         const n: i32 = i < start ? end - 1 : i
         const px: f32 = points[n * 2]
         const py: f32 = points[n * 2 + 1]
-        // The picture has room for it at any angle.
-        const toX: f32 = (a * px - b * py + e) * 65536
-        const toY: i32 = ((b * px + a * py + f) * 256) | 0
+        // No further than the picture goes.
+        const toX: i32 = Math.max(
+          0,
+          Math.min(mostX, ((across * px - along * py + from) * 32768) | 0),
+        )
+        const toY: i32 = Math.max(0, Math.min(mostY, ((b * px + a * py + f) * 256) | 0))
 
         if (i >= start) {
           this.line(fromX, fromY, toX, toY)
@@ -125,23 +136,25 @@ class Brush {
     }
   }
 
-  // Columns in 1/65536, rows in 1/256.
-  line(ax: f32, ay: i32, bx: f32, by: i32) {
+  // Columns in 1/2^24, rows in 1/256, and whole numbers all the way: the chip
+  // has no division for the others.
+  line(ax: i32, ay: i32, bx: i32, by: i32) {
     if (ay === by) {
       return
     }
 
+    // Always downwards.
     const turn: i32 = ay < by ? 1 : -1
     const low: i32 = ay < by ? by : ay
-    const wide: f32 = bx - ax
-    const tall: f32 = by - ay
-    // How far it goes sideways in 1/256 row, and how much of a row, in 1/65536,
-    // it goes down in 1/65536 column.
-    const pace: f32 = wide / tall
-    const steep: f32 = wide === 0 ? 0 : 256 / (pace < 0 ? -pace : pace)
+    const wide: i32 = ay < by ? bx - ax : ax - bx
     let y: i32 = ay < by ? ay : by
-    let x: f32 = ay < by ? ax : bx
-    let here: i32 = x | 0
+    let here: i32 = ay < by ? ax : bx
+    const tall: i32 = low - y
+    const columns: i32 = ((wide < 0 ? -wide : wide) >> 16) & 65535
+    // How much of a row, in 1/65536, it goes down in a column, and how far
+    // sideways in 1/256 of a row.
+    const steep: i32 = Math.min(((tall << 16) / Math.max(1, columns)) | 0, 1 << 30)
+    const pace: i32 = (wide / tall) | 0
     let row: i32 = y >> 8
 
     if (row < this.y0) {
@@ -149,16 +162,12 @@ class Brush {
     }
 
     while (y < low) {
-      const end: i32 = (row + 1) << 8
-      const next: i32 = end < low ? end : low
-      const part: i32 = next - y
-
-      x += pace * part
-      const there: i32 = x | 0
+      const part: i32 = Math.min(256 - (y & 255), low - y)
+      const there: i32 = here + pace * part
       const l: i32 = here < there ? here : there
       const r: i32 = here < there ? there : here
-      const first: i32 = l >> 16
-      const last: i32 = r >> 16
+      const first: i32 = l >> 24
+      const last: i32 = r >> 24
       const at: i32 = (row * stride + first) & inside
       const whole: i32 = part << 8
 
@@ -174,18 +183,18 @@ class Brush {
       }
 
       if (first === last) {
-        const past: i32 = (part * ((l & 65535) + (r & 65535))) >> 9
+        const past: i32 = (part * (((l >> 8) & 65535) + ((r >> 8) & 65535))) >> 9
         const here0: i32 = this.cells[at]
         const here1: i32 = this.cells[(at + 1) & inside]
 
         this.cells[at] = here0 + (whole - past) * turn
         this.cells[(at + 1) & inside] = here1 + past * turn
       } else {
-        this.cross(at, last - first, whole, l & 65535, r & 65535, steep, turn)
+        this.cross(at, last - first, whole, l & 16777215, (r >> 9) & 32767, steep, turn)
       }
 
       here = there
-      y = next
+      y += part
       row++
     }
 
@@ -195,33 +204,36 @@ class Brush {
   }
 
   // An edge that crosses `more` columns in a row covers of each the average of
-  // how far down it is on either side.
-  cross(at: i32, more: i32, whole: i32, from: i32, to: i32, steep: f32, turn: i32) {
+  // how far down it is on either side. It enters `from` into its first cell,
+  // in 1/2^24, and ends `to` into its last one, in 1/32768.
+  cross(at: i32, more: i32, whole: i32, from: i32, to: i32, steep: i32, turn: i32) {
     const cells = this.cells
-    const open: i32 = 65536 - from
-    const down: i32 = (steep * open) | 0
+    const open: i32 = 16777216 - from
+    // steep * open / 2^25, in pieces that fit.
+    const high: i32 = steep >> 15
+    const low: i32 = steep & 32767
+    const far: i32 = open >> 12
+    const near: i32 = open & 4095
+    const down: i32 =
+      (high * far * 4 + ((high * near * 8 + low * far + ((low * near) >> 12)) >> 13)) << 1
     let climbed: i32 = down < whole ? down : whole
-    let before: i32 = ((climbed >> 1) * (open >> 1)) >> 15
+    let before: i32 = ((open >> 9) * (climbed >> 1)) >> 15
 
     cells[at] += before * turn
-    if (more > 1) {
-      const each: i32 = (steep * 65536) | 0
+    for (let i: i32 = 1; i < more; i++) {
+      const now: i32 = climbed + (steep >> 1)
 
-      for (let i: i32 = 1; i < more; i++) {
-        const now: i32 = climbed + (each >> 1)
-
-        cells[(at + i) & inside] += (now - before) * turn
-        before = now
-        climbed += each
-      }
+      cells[(at + i) & inside] += (now - before) * turn
+      before = now
+      climbed += steep
     }
 
-    const left: i32 = climbed < whole ? whole - climbed : 0
-    const final: i32 = whole - (((left >> 1) * (to >> 1)) >> 15)
+    const left: i32 = climbed < whole ? (whole - climbed) >> 1 : 0
+    const bare: i32 = (to * left) >> 15
     const end: i32 = (at + more) & inside
 
-    cells[end] += (final - before) * turn
-    cells[end + 1] += (whole - final) * turn
+    cells[end] += (whole - bare - before) * turn
+    cells[end + 1] += bare * turn
   }
 
   // Paints what has been added, over what is there.

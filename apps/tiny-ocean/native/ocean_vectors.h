@@ -44,14 +44,28 @@ label:
 #define FETCHER 0x600C4040
 #define FETCHED(lines) (lines)
 #define FETCH_COUNT(bytes) srli bytes, bytes, 6
+// The cache is in front of 0x3c000000 to 0x3e000000.
+#define CACHED_FROM_BIT 25
+#define CACHED_TOP 30
 #else
 // The other chip counts bytes.
 #define FETCHER 0x2C0000DC
 #define FETCHED(lines) ((lines) * 64)
 #define FETCH_COUNT(bytes) andi bytes, bytes, -64
+// The cache is in front of 0x50000000 to 0x54000000.
+#define CACHED_FROM_BIT 26
+#define CACHED_TOP 20
 #endif
 
+// Only memory behind the cache can be fetched: told to fetch from the chip's
+// own, where an array may be as well, the engine stops the chip.
+#define BEHIND_CACHE(from, t, otherwise) \
+    extui t, from, CACHED_FROM_BIT, 32 - CACHED_FROM_BIT; \
+    addi t, t, -CACHED_TOP; \
+    bnez t, otherwise
+
 #define AHEAD(from, lines, a, b, busy) \
+    BEHIND_CACHE(from, b, busy); \
     movi a, FETCHER; \
     l32i b, a, 0; \
     bbci b, 1, busy; \
@@ -64,6 +78,7 @@ busy:
 
 // The same, but waits for its turn.
 #define AHEAD_NEXT(from, lines, a, b, again) \
+    BEHIND_CACHE(from, b, 9f); \
     movi a, FETCHER; \
 again:; \
     l32i b, a, 0; \
@@ -72,7 +87,8 @@ again:; \
     movi b, FETCHED(lines); \
     s32i b, a, 8; \
     movi b, 1; \
-    s32i b, a, 0
+    s32i b, a, 0; \
+9:
 
 // Reserves the lines from `from` up to `to`, both at the start of one, without
 // reading what they hold: for memory that is about to be written, all of it.
