@@ -1,0 +1,20 @@
+#preview {
+  width: min(92vw, 460px);
+  border: 0;
+  border-radius: 18px;
+  background: #f6f3eb;
+  padding: 20px;
+  text-align: center;
+}
+#preview::backdrop {
+  background: #1b1815cc;
+}
+#preview button {
+  margin-top: 12px;
+}
+#preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 65vh;
+  margin: auto;
+}

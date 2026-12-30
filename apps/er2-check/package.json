@@ -1,0 +1,16 @@
+{
+  "name": "@geastack/example-er2-check",
+  "type": "module",
+  "private": true,
+  "scripts": { "check": "tsc --noEmit" },
+  "dependencies": { "@geastack/core": "*" },
+  "gea": {
+    "id": "er2-check",
+    "name": "ER2 hardware check",
+    "entry": "src/index.tsx",
+    "runtime": "gea",
+    "defines": ["GEA_AUDIO_FULL_DUPLEX=1"],
+    "targets": { "esp32": true },
+    "launcher": { "hidden": true }
+  }
+}

@@ -1,0 +1,33 @@
+#pick {
+  display: block;
+  position: relative;
+  text-align: center;
+  width: 100%;
+  margin: 22px 0 10px;
+  padding: 13px;
+  border: 1px dashed #948b77;
+  border-radius: 12px;
+  font-weight: 600;
+  background: #fffcf5;
+}
+#files {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+#pick:focus-within,
+#pick.over {
+  outline: 3px solid var(--accent);
+}
+#pick:has(:disabled) {
+  opacity: 0.42;
+}
+#pick span {
+  color: var(--accent);
+  font-size: 23px;
+  vertical-align: -1px;
+  margin-right: 5px;
+}

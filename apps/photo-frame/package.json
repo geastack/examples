@@ -1,0 +1,32 @@
+{
+  "name": "@geastack/example-photo-frame",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "check": "tsc --noEmit && tsc -p src/portal --noEmit",
+    "test": "node --test frame.test.mjs",
+    "build:portal": "node build-portal.mjs"
+  },
+  "dependencies": {
+    "@geastack/core": "*",
+    "@geajs/core": "^1.5.1"
+  },
+  "gea": {
+    "id": "photo-frame",
+    "name": "Photo Frame",
+    "entry": "src/index.tsx",
+    "runtime": "gea",
+    "targets": {
+      "esp32": {
+        "prebuild": "node build-portal.mjs"
+      }
+    },
+    "launcher": {
+      "hidden": true
+    }
+  },
+  "devDependencies": {
+    "@geajs/vite-plugin": "^1.5.0",
+    "vite": "^8.3.0"
+  }
+}
