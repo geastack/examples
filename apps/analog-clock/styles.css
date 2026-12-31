@@ -3,207 +3,182 @@
   src: url('../../assets/fonts/Inter-Regular.ttf');
 }
 
-.clock-root {
-  position: relative;
+@font-face {
+  font-family: 'Ioskeley';
+  src: url('../../assets/fonts/IoskeleyMonoNL-SemiCondensed.ttf');
+}
+
+.clock {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   width: 100vw;
   height: 100vh;
-  background-color: #06111f;
-  overflow: hidden;
+  background-color: #000;
 }
 
-.clock-stage {
+.dial {
   position: relative;
-  width: 82vw;
-  height: 82vw;
+  width: 96vmin;
+  height: 96vmin;
+  border-radius: 48vmin;
+  background-color: #34332f;
+  background-image: linear-gradient(145deg, #77746b, #171714 30%, #42423f 70%, #181817);
 }
 
-.clock-shadow {
+.dial .rim {
   position: absolute;
-  left: 0vw;
-  top: 0vw;
-  width: 82vw;
-  height: 82vw;
-  border-radius: 41vw;
-  background-color: #111827;
+  left: 1vmin;
+  top: 1vmin;
+  width: 94vmin;
+  height: 94vmin;
+  border-radius: 47vmin;
+  background-color: #090908;
 }
 
-.clock-face {
+.dial .face {
   position: absolute;
-  left: 3.396vw;
-  top: 3.396vw;
-  width: 75.207vw;
-  height: 75.207vw;
-  border-radius: 37.604vw;
-  border-width: 3px;
-  border-style: solid;
-  border-color: #d4af37;
-  background-color: #e7e0ce;
+  left: 2vmin;
+  top: 2vmin;
+  width: 92vmin;
+  height: 92vmin;
+  border-radius: 46vmin;
+  background-color: #181815;
+  background-image: radial-gradient(circle at 48% 28%, #252522, #10100f 70%);
 }
 
-.clock-marker {
+/* Both lengths rotate around the dial center, 44vmin below the tip. */
+.dial .mark {
   position: absolute;
-  width: 1.456vw;
-  height: 1.456vw;
-  border-radius: 0.728vw;
-  background-color: #53606f;
+  left: 47.85vmin;
+  top: 4vmin;
+  width: 0.3vmin;
+  height: 2vmin;
+  transform-origin: 50% 2200%;
+  background-color: #aaa99f;
 }
 
-.clock-marker-major {
-  width: 2.426vw;
-  height: 2.426vw;
-  border-radius: 1.213vw;
-  background-color: #d4af37;
+.dial .mark.hour {
+  left: 47.4vmin;
+  width: 1.2vmin;
+  height: 4vmin;
+  transform-origin: 50% 1100%;
+  border-radius: 0.2vmin;
+  background-color: #e3dfd1;
 }
 
-.clock-marker-12 {
-  left: 39.787vw;
-  top: 6.065vw;
+.dial .mark.quarter {
+  background-color: #ff6027;
 }
 
-.clock-marker-1 {
-  left: 57.254vw;
-  top: 11.16vw;
-}
-
-.clock-marker-2 {
-  left: 69.385vw;
-  top: 23.533vw;
-}
-
-.clock-marker-3 {
-  left: 73.509vw;
-  top: 39.787vw;
-}
-
-.clock-marker-4 {
-  left: 69.385vw;
-  top: 57.254vw;
-}
-
-.clock-marker-5 {
-  left: 57.254vw;
-  top: 69.385vw;
-}
-
-.clock-marker-6 {
-  left: 39.787vw;
-  top: 73.509vw;
-}
-
-.clock-marker-7 {
-  left: 23.29vw;
-  top: 69.385vw;
-}
-
-.clock-marker-8 {
-  left: 11.16vw;
-  top: 57.254vw;
-}
-
-.clock-marker-9 {
-  left: 6.065vw;
-  top: 39.787vw;
-}
-
-.clock-marker-10 {
-  left: 11.16vw;
-  top: 23.533vw;
-}
-
-.clock-marker-11 {
-  left: 23.29vw;
-  top: 11.16vw;
-}
-
-.clock-number {
+.dial span {
   position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-family: 'Inter';
-  color: #1f2937;
-  font-size: 22px;
+  color: #e7e4da;
   text-align: center;
 }
 
-.clock-number-12 {
-  left: 37.361vw;
-  top: 11.16vw;
-  width: 9.704vw;
+.dial .number {
+  width: 14vmin;
+  height: 12vmin;
+  font-weight: 600;
+  font-size: 9vmin;
 }
 
-.clock-number-3 {
-  left: 68.414vw;
-  top: 38.331vw;
-  width: 7.278vw;
+.dial .top {
+  left: 41vmin;
+  top: 8vmin;
+}
+.dial .right {
+  left: 75vmin;
+  top: 42vmin;
+}
+.dial .bottom {
+  left: 41vmin;
+  top: 76vmin;
+}
+.dial .left {
+  left: 7vmin;
+  top: 42vmin;
 }
 
-.clock-number-6 {
-  left: 37.361vw;
-  top: 64.047vw;
-  width: 9.704vw;
+.dial .brand {
+  left: 23vmin;
+  top: 25vmin;
+  width: 50vmin;
+  height: 5vmin;
+  font-size: 2.6vmin;
+  letter-spacing: 0.6vmin;
+  color: #b1aea2;
 }
 
-.clock-number-9 {
-  left: 8.249vw;
-  top: 38.331vw;
-  width: 7.278vw;
+.dial .time {
+  left: 35vmin;
+  top: 61vmin;
+  width: 26vmin;
+  height: 7vmin;
+  background-color: #090908;
+  border-radius: 1vmin;
+  font-family: 'Ioskeley';
+  font-size: 5vmin;
+  color: #f6eee0;
+  box-shadow: 0 1px #44443e;
 }
 
-.clock-hand {
+.dial .hand {
   position: absolute;
   transform-origin: 50% 100%;
-  overflow: visible;
-  transform: rotate(0deg);
+  border-radius: 1.4vmin;
+  background-color: #fffaf0;
 }
 
-.clock-hour-hand {
-  left: 39.787vw;
-  top: 17.225vw;
-  width: 2.426vw;
-  height: 24.26vw;
-  background-color: #1f2937;
+.dial .short {
+  left: 46.6vmin;
+  top: 22vmin;
+  width: 2.8vmin;
+  height: 26vmin;
 }
 
-.clock-minute-hand {
-  left: 40.03vw;
-  top: 8.734vw;
-  width: 1.941vw;
-  height: 32.751vw;
-  background-color: #b45309;
+.dial .long {
+  left: 47.1vmin;
+  top: 9vmin;
+  width: 1.8vmin;
+  height: 39vmin;
 }
 
-.clock-second-hand {
-  left: 40.515vw;
-  top: 5.822vw;
-  width: 0.97vw;
-  height: 35.663vw;
-  background-color: #e11d48;
+.dial .seconds,
+.dial .tail {
+  left: 47.7vmin;
+  top: 4vmin;
+  width: 0.6vmin;
+  height: 44vmin;
+  background-color: #ff6938;
 }
 
-.clock-center-cap {
+.dial .tail {
+  top: 39vmin;
+  height: 9vmin;
+}
+
+.dial .pin {
   position: absolute;
-  left: 39.544vw;
-  top: 40.03vw;
-  width: 2.911vw;
-  height: 2.911vw;
-  border-radius: 1.456vw;
-  background-color: #1f2937;
+  left: 46vmin;
+  top: 46vmin;
+  width: 4vmin;
+  height: 4vmin;
+  border-radius: 2vmin;
+  background-color: #ff6938;
 }
 
-.clock-time {
-  margin-top: 4vw;
-  font-family: 'Inter';
-  color: #d4af37;
-  font-size: 20px;
-  text-align: center;
-}
-
-.clock-label {
-  margin-top: 1.6vw;
-  font-family: 'Inter';
-  color: #94a3b8;
-  font-size: 14px;
-  text-align: center;
+.dial .hub {
+  position: absolute;
+  left: 46.9vmin;
+  top: 46.9vmin;
+  width: 2.2vmin;
+  height: 2.2vmin;
+  border-radius: 1.1vmin;
+  background-color: #131311;
 }

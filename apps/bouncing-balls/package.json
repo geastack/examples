@@ -9,12 +9,12 @@
     "monitor": "gea monitor"
   },
   "dependencies": {
-    "@geajs/core": "^1.5.1",
-    "@geastack/core": "^0.1.96"
+    "@geajs/core": "^1.5.6",
+    "@geastack/core": "^0.1.103"
   },
   "devDependencies": {
-    "@geajs/vite-plugin": "^1.5.0",
-    "@geastack/cli": "^0.1.149",
+    "@geajs/vite-plugin": "^1.5.6",
+    "@geastack/cli": "^0.1.156",
     "typescript": "^5.9.3",
     "vite": "latest"
   },

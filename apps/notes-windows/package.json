@@ -9,10 +9,10 @@
     "start": "gea run --target windows"
   },
   "dependencies": {
-    "@geastack/windows": "^0.1.17"
+    "@geastack/windows": "^0.1.19"
   },
   "devDependencies": {
-    "@geastack/vite-plugin-windows-native": "^0.1.2",
+    "@geastack/vite-plugin-windows-native": "^0.1.3",
     "typescript": "^5.9.3",
     "vite": "latest"
   },

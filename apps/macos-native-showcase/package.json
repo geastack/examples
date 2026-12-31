@@ -5,8 +5,8 @@
   "type": "module",
   "license": "MIT",
   "dependencies": {
-    "@geastack/core": "^0.1.96",
-    "@geastack/apple": "^0.2.48"
+    "@geastack/core": "^0.1.103",
+    "@geastack/apple": "^0.2.52"
   },
   "gea": {
     "id": "macos-native-showcase",

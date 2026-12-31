@@ -7,7 +7,7 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@geastack/apple": "^0.2.48"
+    "@geastack/apple": "^0.2.52"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

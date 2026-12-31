@@ -3,8 +3,8 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@geajs/core": "^1.5.1",
-    "@geastack/core": "^0.1.96"
+    "@geajs/core": "^1.5.6",
+    "@geastack/core": "^0.1.103"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

@@ -2,7 +2,7 @@
   "name": "@geastack/example-sensors",
   "type": "module",
   "private": true,
-  "dependencies": { "@geastack/sensors": "file:../../../core/packages/sensors" },
+  "dependencies": { "@geastack/sensors": "^0.0.2" },
   "scripts": { "check": "tsc --noEmit" },
   "gea": {
     "id": "sensors",

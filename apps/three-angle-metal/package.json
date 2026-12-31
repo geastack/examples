@@ -8,8 +8,8 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@geastack/apple": "^0.2.48",
-    "@geastack/native-webgl-angle": "^0.1.30",
+    "@geastack/apple": "^0.2.52",
+    "@geastack/native-webgl-angle": "^0.1.31",
     "three": "^0.185.0"
   },
   "devDependencies": {

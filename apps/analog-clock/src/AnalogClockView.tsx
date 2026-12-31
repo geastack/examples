@@ -5,44 +5,43 @@ function ClockHand({ className, angle }: { className: string; angle: number }) {
   return <div class={className} style={{ transform: `rotate(${angle / 10}deg)` }} />
 }
 
+function dialMarks() {
+  const marks: number[] = []
+
+  for (let i = 0; i < 60; i++) {
+    marks.push(i)
+  }
+
+  return marks
+}
+
+const marks = dialMarks()
+
 export function AnalogClockView() {
-  const markerClasses = [
-    'clock-marker clock-marker-major clock-marker-12',
-    'clock-marker clock-marker-1',
-    'clock-marker clock-marker-2',
-    'clock-marker clock-marker-major clock-marker-3',
-    'clock-marker clock-marker-4',
-    'clock-marker clock-marker-5',
-    'clock-marker clock-marker-major clock-marker-6',
-    'clock-marker clock-marker-7',
-    'clock-marker clock-marker-8',
-    'clock-marker clock-marker-major clock-marker-9',
-    'clock-marker clock-marker-10',
-    'clock-marker clock-marker-11'
-  ]
-
   return (
-    <div class="clock-root">
-      <div class="clock-stage">
-        <div class="clock-shadow" />
-        <div class="clock-face" />
-        {markerClasses.map(markerClass => (
-          <div class={markerClass} />
+    <div class="clock">
+      <div class="dial">
+        <div class="rim" />
+        <div class="face" />
+        {marks.map((i) => (
+          <div
+            class={{ mark: true, hour: i % 5 === 0, quarter: i % 15 === 0 }}
+            style={{ transform: `rotate(${i * 6}deg)` }}
+          />
         ))}
-
-        <span class="clock-number clock-number-12">12</span>
-        <span class="clock-number clock-number-3">3</span>
-        <span class="clock-number clock-number-6">6</span>
-        <span class="clock-number clock-number-9">9</span>
-
-        <ClockHand angle={analogClock.hourAngle} className="clock-hand clock-hour-hand" />
-        <ClockHand angle={analogClock.minuteAngle} className="clock-hand clock-minute-hand" />
-        <ClockHand angle={analogClock.secondAngle} className="clock-hand clock-second-hand" />
-        <div class="clock-center-cap" />
+        <span class="number top">12</span>
+        <span class="number right">3</span>
+        <span class="number bottom">6</span>
+        <span class="number left">9</span>
+        <span class="brand">GEASTACK</span>
+        <span class="time">{analogClock.timeText}</span>
+        <ClockHand angle={analogClock.hourAngle} className="hand short" />
+        <ClockHand angle={analogClock.minuteAngle} className="hand long" />
+        <ClockHand angle={analogClock.secondAngle} className="hand seconds" />
+        <ClockHand angle={analogClock.secondAngle + 1800} className="hand tail" />
+        <div class="pin" />
+        <div class="hub" />
       </div>
-
-      <span class="clock-time">{analogClock.timeText}</span>
-      <span class="clock-label">Analog Clock</span>
     </div>
   )
 }
