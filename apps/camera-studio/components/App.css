@@ -16,7 +16,7 @@
 .studio-root {
   width: 100vw;
   height: 100vh;
-  background-color: #0b0d12;
+  background-color: #000000;
   overflow: hidden;
 }
 
@@ -27,7 +27,7 @@
   justify-content: center;
   width: 100vw;
   height: 100vh;
-  background-color: #0b0d12;
+  background-color: #000000;
 }
 
 .stage {
@@ -45,8 +45,8 @@
   height: 558px;
   border-width: 3px;
   border-style: solid;
-  border-color: #2a3346;
-  background-color: #05070b;
+  border-color: #444444;
+  background-color: #000000;
   padding: 6px;
 }
 
@@ -91,14 +91,14 @@
 
 .title {
   font-family: 'Oswald';
-  color: #e7ecff;
+  color: #f5f5f5;
   font-size: 28px;
   margin-bottom: 12px;
 }
 
 .status {
   font-family: 'Oswald';
-  color: #8aa0c8;
+  color: #aaaaaa;
   font-size: 19px;
   margin-bottom: 28px;
 }
@@ -120,13 +120,13 @@
   height: 58px;
   margin: 0 8px;
   border-radius: 16px;
-  background-color: #171c28;
-  color: #cdd9f5;
+  background-color: #222222;
+  color: #dedede;
   font-family: 'Oswald';
   font-size: 22px;
   border-width: 2px;
   border-style: solid;
-  border-color: #2a3346;
+  border-color: #444444;
 }
 
 .shutter {
@@ -139,12 +139,12 @@
   margin: 0 16px;
   border-radius: 50px;
   background-color: #ffffff;
-  color: #0b0d12;
+  color: #000000;
   font-family: 'Oswald';
   font-size: 24px;
   border-width: 4px;
   border-style: solid;
-  border-color: #cdd9f5;
+  border-color: #dedede;
 }
 
 .rec {
@@ -166,13 +166,13 @@
 }
 
 /* Active states — make a tapped control's value visibly stick. */
-.chip-on {
-  background-color: #0e3a44;
-  border-color: #22d3ee;
-  color: #e7ffff;
+.chip.on {
+  background-color: #393939;
+  border-color: #f1b85a;
+  color: #ffffff;
 }
 
-.rec-on {
+.rec.on {
   background-color: #ff1f45;
   border-color: #ffffff;
 }
@@ -336,4 +336,112 @@
     border-width: 3px;
     border-style: solid;
   }
+}
+
+/* A square Mosaico also matches portrait. Keep the controls inside the
+   round corners and the preview at an exact 2x scale. */
+@media (min-width: 480px) and (max-width: 480px) and (min-height: 480px) and (max-height: 480px) {
+  .stage {
+    height: 254px;
+  }
+
+  .viewfinder-frame {
+    width: 324px;
+    height: 244px;
+  }
+
+  .viewfinder {
+    width: 320px;
+    height: 240px;
+  }
+}
+
+.viewer,
+.reviewing .studio-shell,
+.viewer .hidden {
+  display: none;
+}
+
+.reviewing .viewer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+}
+
+.media {
+  width: 480px;
+  height: 270px;
+  margin-bottom: 12px;
+}
+
+.library {
+  margin-bottom: 6px;
+}
+
+.viewer {
+  background-color: #111111;
+  font-family: 'Oswald';
+  color: #ffffff;
+}
+
+.viewer .toolbar,
+.viewer .navigation {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  height: 54px;
+}
+
+.viewer .toolbar {
+  width: 302px;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.viewer .heading {
+  font-size: 23px;
+  color: #ffffff;
+}
+
+.viewer .return,
+.viewer .chip {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Oswald';
+  font-size: 16px;
+  height: 42px;
+  width: 72px;
+  border-width: 0;
+  border-radius: 21px;
+  background-color: #303030;
+  color: #ffffff;
+}
+
+.viewer .return,
+.viewer .accent {
+  background-color: #ffc875;
+  color: #161616;
+}
+
+.viewer .counter {
+  width: 82px;
+  text-align: center;
+  font-size: 16px;
+  color: #dedede;
+}
+
+.viewer.overview .media {
+  width: 432px;
+  height: 243px;
+}
+
+.viewer .navigation.hidden,
+.viewer .chip.hidden {
+  display: none;
 }
