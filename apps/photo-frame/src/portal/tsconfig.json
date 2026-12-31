@@ -9,7 +9,7 @@
     "allowJs": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["vite/client"]
+    "types": []
   },
-  "include": ["**/*.ts", "**/*.tsx", "../../../../node_modules/@geajs/vite-plugin/gea-env.d.ts"]
+  "include": ["**/*.ts", "**/*.tsx", "gea-env.d.ts"]
 }

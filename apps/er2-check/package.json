@@ -2,7 +2,7 @@
   "name": "@geastack/example-er2-check",
   "type": "module",
   "private": true,
-  "scripts": { "check": "tsc --noEmit" },
+  "scripts": { "check": "tsc --noEmit", "test": "node --test buttons.test.mjs" },
   "dependencies": { "@geastack/core": "^0.1.104" },
   "gea": {
     "id": "er2-check",

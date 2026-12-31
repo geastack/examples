@@ -4,12 +4,20 @@ Turn a Geastack ESP32 board into a standalone slideshow. Join its Wi-Fi, pick up
 
 ## Install
 
-Choose a board with Wi-Fi access point support, a writable FAT microSD card, a display large enough for two QR codes and enough memory to decode a panel-sized image. Use matching Core, engine, host and Gea plugin builds with the display properties below and a compiler with [reactive string guards](https://github.com/geastack/compiler/commit/5cd1157ba81745056c86a9bbc3e6b04a9d4bc6d1).
+Choose a board with Wi-Fi access point support, a writable FAT microSD card, a display large enough for two QR codes and enough memory to decode a panel-sized image.
 
-From the examples repository, substitute your registered board alias for `er2`.
+With Node.js 22.12 or later, npm and Git installed, run these commands from the directory where you want to create the project. The CLI installs the dependencies automatically.
 
 ```sh
-gea boards list
+npm i -g @geastack/cli
+gea create photo-frame --example photo-frame --yes
+cd photo-frame
+gea setup
+```
+
+Choose **Known supported board**, select your board and save its USB serial number and alias. Install the toolchain if prompted. For the [Waveshare ER2](https://github.com/geastack/waveshare/tree/main/epaper-1.69-er2), use the commands below. For other boards, replace `er2` with your alias. Flashing replaces the installed firmware.
+
+```sh
 gea boards show er2
 gea flash --board er2 --app photo-frame
 ```

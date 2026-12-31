@@ -7,7 +7,6 @@
       "ES2022"
     ],
     "strict": true,
-    "paths": { "@geastack/core": ["../../../core/packages/core/index.d.ts"] },
     "noEmit": true,
     "skipLibCheck": true,
     "ignoreDeprecations": "5.0",
@@ -15,13 +14,10 @@
     "types": []
   },
   "include": [
-    "**/*.ts",
-    "**/*.tsx",
-    "**/*.d.ts",
-    "../../node_modules/@geajs/vite-plugin/gea-env.d.ts"
+    "src/**/*.ts",
+    "src/**/*.tsx"
   ],
   "exclude": [
-    "src/portal",
-    "vite.config.ts"
+    "src/portal"
   ]
 }
