@@ -1,0 +1,15 @@
+.result {
+  position: absolute;
+  top: 44%;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+}
+.result .message {
+  background-color: #291f24;
+  color: #ffca40;
+  border-radius: 18px;
+  font-size: 42px;
+  padding: 18px 42px;
+}

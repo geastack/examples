@@ -1,0 +1,7 @@
+{
+  "width": 1040,
+  "height": 780,
+  "vsync": true,
+  "title": "Chicken Crossroads",
+  "infoPlist": { "LSMinimumSystemVersion": "14.0" }
+}

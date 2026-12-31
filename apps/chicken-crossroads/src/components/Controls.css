@@ -1,0 +1,10 @@
+.controls {
+  position: absolute;
+  bottom: 20px;
+  left: 24px;
+  background-color: #291f24;
+  color: #fff9e3;
+  font-size: 15px;
+  padding: 10px 18px;
+  border-radius: 12px;
+}

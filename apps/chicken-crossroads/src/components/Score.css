@@ -1,0 +1,20 @@
+.score {
+  position: absolute;
+  top: 22px;
+  left: 24px;
+  right: 24px;
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+}
+.score .title,
+.score .progress {
+  background-color: #291f24;
+  color: #fff9e3;
+  border-radius: 12px;
+  padding: 12px 20px;
+  font-size: 19px;
+}
+.score .progress {
+  color: #ffca40;
+}
