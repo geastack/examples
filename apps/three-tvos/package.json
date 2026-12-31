@@ -14,7 +14,7 @@
     "@geastack/apple": "^0.2.52",
     "@geastack/cli": "^0.1.156",
     "@geastack/compiler": "^1.0.106",
-    "@geastack/core": "^0.1.103",
+    "@geastack/core": "^0.1.104",
     "@geastack/host": "^0.1.46",
     "@types/three": "^0.185.0",
     "typescript": "^5.9.3"

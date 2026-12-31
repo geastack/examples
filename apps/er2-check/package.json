@@ -3,7 +3,7 @@
   "type": "module",
   "private": true,
   "scripts": { "check": "tsc --noEmit" },
-  "dependencies": { "@geastack/core": "^0.1.103" },
+  "dependencies": { "@geastack/core": "^0.1.104" },
   "gea": {
     "id": "er2-check",
     "name": "ER2 hardware check",

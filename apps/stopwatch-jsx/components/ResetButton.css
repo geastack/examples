@@ -1,19 +1,19 @@
 .stopwatch-reset-button {
-  width: 20vw;
-  height: 20vw;
-  border-radius: 10vw;
+  width: 22vmin;
+  height: 22vmin;
+  border-radius: 11vmin;
   border-width: 2px;
   border-style: solid;
   box-sizing: border-box;
   display: flex;
   justify-content: center;
   align-items: center;
-  background-color: #2c2c2e;
-  border-color: #3a3a3c;
+  background-color: #2c2c2c;
+  border-color: #404040;
 }
 
 .stopwatch-reset-label {
   font-family: 'Inter';
-  font-size: 17px;
-  color: #f5f5f7;
+  font-size: 4vmin;
+  color: #f5f5f5;
 }

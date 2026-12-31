@@ -15,6 +15,7 @@
   width: 100vw;
   height: 100vh;
   padding-top: 3vh;
+  box-sizing: border-box;
   background-color: #000000;
   font-family: 'Inter';
   overflow: hidden;
@@ -25,11 +26,11 @@
   justify-content: center;
   align-items: center;
   width: 100vw;
-  height: 5vh;
+  height: 6vh;
   text-align: center;
   font-family: 'Inter';
-  font-size: 18px;
-  color: #8e8e93;
+  font-size: 4.4vmin;
+  color: #949494;
 }
 
 .stopwatch-time {
@@ -41,8 +42,8 @@
   margin-top: 2vh;
   text-align: center;
   font-family: 'Bebas Neue';
-  font-size: 76px;
-  color: #f5f5f7;
+  font-size: 13vmin;
+  color: #f5f5f5;
 }
 
 .stopwatch-controls {
@@ -51,17 +52,33 @@
   align-items: center;
   justify-content: space-between;
   width: 90vw;
-  height: 20vw;
+  height: 22vmin;
   margin-top: 3vh;
 }
 
-/* Short, near-square panels (ESP32-S3 AMOLED, 410x502). The 76px hero counter
-   is sized for a tall phone; here its line box is taller than its 15vh (~75px)
-   container, so the digits bleed downward into the controls row and the buttons
-   composite on top of them. Scale the counter to fit its box with clearance so
-   it no longer collides with the buttons. Larger displays keep the base size. */
-@media (max-width: 480px) and (max-height: 540px) {
+/* Preserve legible labels and touch targets on compact and narrow panels. */
+@media (max-width: 300px) {
+  .stopwatch-status {
+    font-size: 12px;
+  }
   .stopwatch-time {
-    font-size: 50px;
+    font-size: 14vmin;
+  }
+  .stopwatch-controls {
+    height: 26vmin;
+  }
+  .stopwatch-controls > div {
+    width: 26vmin;
+    height: 26vmin;
+    border-radius: 13vmin;
+  }
+  .stopwatch-controls span {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 200px) and (min-height: 400px) {
+  .stopwatch-time {
+    font-size: 23vw;
   }
 }

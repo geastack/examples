@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@geajs/core": "^1.5.6",
-    "@geastack/core": "^0.1.103",
+    "@geastack/core": "^0.1.104",
     "@geastack/gea3d": "^0.1.9"
   },
   "devDependencies": {

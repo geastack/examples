@@ -6,7 +6,7 @@
   "license": "MIT",
   "dependencies": {
     "@geastack/apple": "^0.2.52",
-    "@geastack/core": "^0.1.103",
+    "@geastack/core": "^0.1.104",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

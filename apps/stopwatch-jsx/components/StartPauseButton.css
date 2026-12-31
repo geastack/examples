@@ -1,7 +1,7 @@
 .stopwatch-start-button {
-  width: 20vw;
-  height: 20vw;
-  border-radius: 10vw;
+  width: 22vmin;
+  height: 22vmin;
+  border-radius: 11vmin;
   border-width: 2px;
   border-style: solid;
   box-sizing: border-box;
@@ -13,9 +13,9 @@
 }
 
 .stopwatch-pause-button {
-  width: 20vw;
-  height: 20vw;
-  border-radius: 10vw;
+  width: 22vmin;
+  height: 22vmin;
+  border-radius: 11vmin;
   border-width: 2px;
   border-style: solid;
   box-sizing: border-box;
@@ -28,7 +28,7 @@
 
 .stopwatch-start-pause-label {
   font-family: 'Inter';
-  font-size: 17px;
+  font-size: 4vmin;
 }
 
 .stopwatch-start-label {

@@ -1,26 +1,26 @@
 .stopwatch-lap-button {
-  width: 20vw;
-  height: 20vw;
-  border-radius: 10vw;
+  width: 22vmin;
+  height: 22vmin;
+  border-radius: 11vmin;
   border-width: 2px;
   border-style: solid;
   box-sizing: border-box;
   display: flex;
   justify-content: center;
   align-items: center;
-  background-color: #2c2c2e;
-  border-color: #3a3a3c;
+  background-color: #2c2c2c;
+  border-color: #404040;
 }
 
 .stopwatch-lap-button-label {
   font-family: 'Inter';
-  font-size: 17px;
+  font-size: 4vmin;
 }
 
 .stopwatch-lap-button-label-primary {
-  color: #f5f5f7;
+  color: #f5f5f5;
 }
 
 .stopwatch-lap-button-label-muted {
-  color: #8e8e93;
+  color: #949494;
 }
